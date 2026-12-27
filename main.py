@@ -21,7 +21,7 @@ DEFAULT_OWNER_ID = os.getenv("OWNER_ID", "6746030040").strip()
 
 API_ID = int(os.getenv("API_ID", "34640941").strip() or "0")
 API_HASH = os.getenv("API_HASH", "8271ede093e2d7ec0d021872448da126").strip()
-TG_SESSION = os.getenv("TG_SESSION", ""1BVtsOIwBuwqYa9qyt3XsBryOh9Y7rBoAYhXEjYT2SJ_IX4_KHG6i_AMLqP7vzi5MvaqtaeFsedaFIPH8I1ie1qNIeNF0EXQiHWROJplI3agNxK4R14qYo7PWM77m_FvzqROg_GrfSDsvDD_PIqh-3Rg0GLxverIGIt8HuGiB2wo5t3MF_t8muNfivExbYBWicogwYJNlP8vtd1i-XgkqV5MObcZERxb0p2jWyvnT_WN5_8r8UZr_w94qybkB-0WtmVQ9_ZgJBURejdIrUO65g_Z_v1HXtjJq9BIUcmswMrYx5l3LkEEP6bYETvFg5belIsCkK-wCEHuEg-sHcfx-xnSMfXcIwtI=).strip()
+TG_SESSION = os.getenv("TG_SESSION", "1BVtsOIwBuwqYa9qyt3XsBryOh9Y7rBoAYhXEjYT2SJ_IX4_KHG6i_AMLqP7vzi5MvaqtaeFsedaFIPH8I1ie1qNIeNF0EXQiHWROJplI3agNxK4R14qYo7PWM77m_FvzqROg_GrfSDsvDD_PIqh-3Rg0GLxverIGIt8HuGiB2wo5t3MF_t8muNfivExbYBWicogwYJNlP8vtd1i-XgkqV5MObcZERxb0p2jWyvnT_WN5_8r8UZr_w94qybkB-0WtmVQ9_ZgJBURejdIrUO65g_Z_v1HXtjJq9BIUcmswMrYx5l3LkEEP6bYETvFg5belIsCkK-wCEHuEg-sHcfx-xnSMfXcIwtI=").strip()
 
 PORT = int(os.getenv("PORT", "3000"))
 SELF_URL = (
