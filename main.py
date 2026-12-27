@@ -19,9 +19,9 @@ from telethon.tl.types import ReactionEmoji
 DEFAULT_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "9085733577:AAGA3pNG1vJ6KYrlH7BBppm-UZmVYVrTL9E").strip()
 DEFAULT_OWNER_ID = os.getenv("OWNER_ID", "6746030040").strip()
 
-API_ID = int(os.getenv("API_ID", "0").strip() or "0")
-API_HASH = os.getenv("API_HASH", "").strip()
-TG_SESSION = os.getenv("TG_SESSION", "").strip()
+API_ID = int(os.getenv("API_ID", "34640941").strip() or "")
+API_HASH = os.getenv("API_HASH", "8271ede093e2d7ec0d021872448da126").strip()
+TG_SESSION = os.getenv("TG_SESSION", "1BVtsOIwBu2Pk5OpVkcpdlarBmsEN53i4iId8CZVbwOOU9R3MhT2W27UjM3P661k2O5tzeJ0G9GxPfLssQ_v0nGGGT0J_ptuXeNVUD-MMY3zKfS9usQcLaZVq5OK-6mVvWOCdjrgY5ExRzmvITnHa1r4yS_EQUyzRu9RZWt36V7rJrNLsA0ruax328GJveePbGZb22BQ5MRTw-pD7FdJELPyFIlHiKBiLRIueQFoGudE5m3ZfiGU2HXrAW7QvTOLEl1rohQUS05tCucF1web2_f43Y-dpplN1FpQL2u6RbraqF3bk_G3ixI1EDZJII7v0MNed0u6eROFQtG6BxuT16G7SeMcyo84=").strip()
 
 PORT = int(os.getenv("PORT", "3000"))
 RENDER_EXTERNAL_URL = (os.getenv("RENDER_EXTERNAL_URL") or "").strip().rstrip("/")
