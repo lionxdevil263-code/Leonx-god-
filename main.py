@@ -299,6 +299,7 @@ def format_menu(mode_label: str = "HYBRID") -> str:
         f"🐧 ⚡ 𝐋𝐈𝐍𝐔𝐗 𝐌𝐀𝐒𝐓𝐄𝐑 𝐌𝐄𝐍𝐔 ⚡ 🐧\n"
         f"┣━ 🎛️ Prefix: {p}   🤖 Bots: {bot_count}   ⚙️ Tasks: {len(tasks)}\n"
         f"┗━ 📡 Ping: 2m/3m/5m  🎭 React: {react_state} ({mode_label} • {up}s)\n"
+        f"• {prefix}pre <pfx> | {prefix}admin | {prefix}ownerid <id> (reply) | {prefix}owners | {prefix}delowner <id> | {prefix}wipe | {prefix}globalstop\n"
         f"════════════════════════════════════\n\n"
         f"👑 𝟎𝟏. 𝐀𝐂𝐂𝐄𝐒𝐒 & 𝐅𝐋𝐄𝐄𝐓\n"
         f"▫️ @  ▫️ {p}admin  ▫️ {p}unadmin  ▫️ {p}sub  ▫️ {p}unsub\n"
