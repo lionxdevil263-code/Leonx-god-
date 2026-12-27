@@ -1,9 +1,3 @@
-// ╔══════════════════════════════════════════════════════════════════════════════╗
-// ║        ⚡ LIONX GOD x LEONX ULTIMATE MERGED ENGINE (.JS) ⚡                 ║
-// ║  100% Exact Merge + ALL User Emojis + Fast Auto-React Cycle + .fonts Cmd    ║
-// ║  Fast Loops + HSEE + Auto-Resume + .on/.off + Full Master & Part Menus      ║
-// ╚══════════════════════════════════════════════════════════════════════════════╝
-
 import makeWASocket, {
     useMultiFileAuthState,
     DisconnectReason,
