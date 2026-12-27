@@ -1,7 +1,9 @@
 import asyncio
 import json
 import os
-import platform
+import re
+import shutil
+import tempfile
 import time
 from pathlib import Path
 from aiohttp import web, ClientSession, ClientTimeout
@@ -14,7 +16,7 @@ from telethon.tl.functions.messages import SendReactionRequest
 from telethon.tl.types import ReactionEmoji
 
 # ==================== CONFIG ====================
-DEFAULT_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "09085733577:AAGA3pNG1vJ6KYrlH7BBppm-UZmVYVrTL9E").strip()
+DEFAULT_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "9085733577:AAGA3pNG1vJ6KYrlH7BBppm-UZmVYVrTL9E").strip()
 DEFAULT_OWNER_ID = os.getenv("OWNER_ID", "6746030040").strip()
 
 API_ID = int(os.getenv("API_ID", "0").strip() or "0")
@@ -29,7 +31,9 @@ SELF_URL = (
 
 BASE_DIR = Path.home() / "linux_tg_hybrid"
 DATA_DIR = BASE_DIR / "data"
+MEDIA_DIR = BASE_DIR / "media_cache"
 DATA_DIR.mkdir(parents=True, exist_ok=True)
+MEDIA_DIR.mkdir(parents=True, exist_ok=True)
 
 USERS_FILE = DATA_DIR / "users.json"
 PREFIX_FILE = DATA_DIR / "prefix.json"
@@ -76,7 +80,10 @@ if DEFAULT_OWNER_ID.isdigit():
 
 prefix = str(load_json(PREFIX_FILE, {"prefix": "."}).get("prefix", "."))
 locked_users: dict[str, list[str]] = load_json(LOCKS_FILE, {})
-state_data = load_json(STATE_FILE, {"enabled": True, "auto_reply": "", "burn": False, "private": False, "pic": "", "desc": ""})
+state_data = load_json(
+    STATE_FILE,
+    {"enabled": True, "auto_reply": "", "burn": False, "private": False, "pic": "", "desc": ""},
+)
 
 BOT_ENABLED = bool(state_data.get("enabled", True))
 AUTO_REPLY_TEXT = str(state_data.get("auto_reply", ""))
@@ -151,32 +158,198 @@ def spawn_loop(key: str, coro):
         old.cancel()
     tasks[key] = asyncio.create_task(coro)
 
-def format_menu(mode_label: str) -> str:
+def format_menu(mode_label: str = "HYBRID") -> str:
     up = int(time.monotonic() - START_TIME)
     bot_count = (1 if MAIN_BOT_ONLINE else 0) + len(fleet_bots)
     p = prefix
+    react_state = "All-NC Cycle" if auto_react_chats else "Idle"
     return (
-        f"🐧 **LINUX MASTER MENU**  •  `{mode_label}`\n"
-        f"Prefix: `{p}`  |  Bots: `{bot_count}`  |  Tasks: `{len(tasks)}`  |  Up: `{up}s`\n"
-        f"Auto-Ping: `3m / 5m`  |  Auto-React: `{'ON' if auto_react_chats else 'OFF'}`\n"
-        f"━━━━━━━━━━━━━━━━━━━━\n"
-        f"**1. Access & Fleet**\n"
-        f"`{p}admin` `{p}unadmin` `{p}sub` `{p}unsub` `{p}addbot` `{p}bots` `{p}pre` `{p}on` `{p}off` `global`\n"
-        f"**2. Monitor**\n"
-        f"`{p}ping` `{p}status` `{p}sping` `{p}sys` `{p}runtime` `{p}restart`\n"
-        f"**3. Name & Cycles**\n"
-        f"`{p}f1..f7` `{p}fstop` `{p}allnc` `{p}stopallnc` `{p}name` `{p}stopname` `{p}speed`\n"
-        f"`{p}nc` `{p}stopnc` `{p}conemo` `{p}ncemo` `{p}nc1..nc6` `{p}unc` `{p}tne` `{p}untne`\n"
-        f"**4. Spam & DTX**\n"
-        f"`{p}spam` `{p}stopspam` `{p}spamfast` `{p}stopspamfast` `{p}spamx` `{p}stopspamx` `{p}dtx` `{p}stopdtx` `{p}txt` `{p}stoptxt`\n"
-        f"**5. Hunt, Slide & React**\n"
-        f"`{p}target` `{p}stoptarget` `{p}slide` `{p}s` `{p}stopslide` `{p}replyall` `{p}autoreply` `{p}swipe` `{p}auto`\n"
-        f"**6. Group, Guard & Poll**\n"
-        f"`{p}fdesc` `{p}desc` `{p}gcpfp` `{p}tagall` `{p}kickall` `{p}leave` `{p}dm` `{p}poll` `{p}mpoll` `{p}pollatk` `{p}stoppoll`\n"
-        f"`{p}lock` `{p}unlock` `{p}lockall` `{p}unlockall` `{p}burn` `{p}unburn` `{p}ub` `{p}private` `{p}public` `{p}del` `{p}delall` `{p}pin`\n"
-        f"**7. Media & Kill**\n"
-        f"`{p}tts` `{p}ttsatk` `{p}unttsatk` `{p}pic` `{p}unpic` `{p}stspm` `{p}stopst` `{p}playsong` `{p}playvid` `{p}playpic` `{p}wipe` `{p}killall` `{p}globalstop`"
+        f"🐧 ⚡ 𝐋𝐈𝐍𝐔𝐗 𝐌𝐀𝐒𝐓𝐄𝐑 𝐌𝐄𝐍𝐔 ⚡ 🐧\n"
+        f"┣━ 🎛️ Prefix: {p}   🤖 Bots: {bot_count}/1   ⚙️ Tasks: {len(tasks)}\n"
+        f"┗━ 📡 Ping: 3m/5m  🎭 React: {react_state} ({mode_label} • {up}s)\n"
+        f"════════════════════════════════════\n\n"
+        f"👑 𝟎𝟏. 𝐀𝐂𝐂𝐄𝐒𝐒 & 𝐅𝐋𝐄𝐄𝐓\n"
+        f"▫️ {p}admin  ▫️ {p}unadmin  ▫️ {p}sub  ▫️ {p}unsub\n"
+        f"▫️ {p}addbot <num>  ▫️ {p}bots  ▫️ {p}pre <pfx>\n"
+        f"▫️ {p}on  ▫️ {p}off  ▫️ global <cmd>\n\n"
+        f"📊 𝟎𝟐. 𝐌𝐎𝐍𝐈𝐓𝐎𝐑 & 𝐒𝐘𝐒𝐓𝐄𝐌\n"
+        f"▫️ {p}ping  ▫️ {p}status  ▫️ {p}sping  ▫️ {p}sys\n"
+        f"▫️ {p}runtime  ▫️ {p}restart\n\n"
+        f"🏷️ 𝟎𝟑. 𝐍𝐀𝐌𝐄 𝐀𝐑𝐒𝐄𝐍𝐀𝐋 & 𝐂𝐘𝐂𝐋𝐄𝐒\n"
+        f"▫️ {p}f1..{p}f7 <txt>  ▫️ {p}fstop  ▫️ {p}allnc <txt>  ▫️ {p}stopallnc\n"
+        f"▫️ {p}name <txt>  ▫️ {p}stopname  ▫️ {p}speed <f1-f7> <ms>\n"
+        f"▫️ {p}nc <txt>  ▫️ {p}stopnc  ▫️ {p}conemo <txt>  ▫️ {p}ncemo <txt>\n"
+        f"▫️ {p}nc1..{p}nc6 <txt>  ▫️ {p}unc  ▫️ {p}tne <font> <nc#> <txt> <ms>  ▫️ {p}untne\n\n"
+        f"💣 𝟎𝟒. 𝐒𝐏𝐀𝐌 & 𝐃𝐓𝐗\n"
+        f"▫️ {p}spam <txt|target> [ms]  ▫️ {p}stopspam\n"
+        f"▫️ {p}spamfast [ms] <txt>  ▫️ {p}stopspamfast\n"
+        f"▫️ {p}spamx @user  ▫️ {p}stopspamx\n"
+        f"▫️ {p}dtx <txt> [ms]  ▫️ {p}stopdtx\n"
+        f"▫️ {p}txt <txt> <ms>  ▫️ {p}stoptxt\n\n"
+        f"🎯 𝟎𝟓. 𝐇𝐔𝐍𝐓, 𝐒𝐋𝐈𝐃𝐄 & 𝐀𝐔𝐓𝐎-𝐑𝐄𝐀𝐂𝐓\n"
+        f"▫️ {p}target @user  ▫️ {p}stoptarget\n"
+        f"▫️ {p}slide <txt> <ms>  ▫️ {p}s <txt> <ms>  ▫️ {p}stopslide\n"
+        f"▫️ {p}replyall <txt>  ▫️ {p}stopreplyall\n"
+        f"▫️ {p}autoreply <txt>  ▫️ {p}swipe <txt>  ▫️ {p}stopswipe\n"
+        f"▫️ {p}auto  ▫️ {p}auto off\n\n"
+        f"🛡️ 𝟎𝟔. 𝐆𝐑𝐎𝐔𝐏, 𝐆𝐔𝐀𝐑𝐃 & 𝐏𝐎𝐋𝐋\n"
+        f"▫️ {p}fdesc  ▫️ {p}stopfdesc  ▫️ {p}desc  ▫️ {p}stopdesc\n"
+        f"▫️ {p}gcpfp  ▫️ {p}stoppfp  ▫️ {p}tagall  ▫️ {p}kickall  ▫️ {p}leave\n"
+        f"▫️ {p}dm <num> <txt>  ▫️ {p}poll  ▫️ {p}mpoll  ▫️ {p}pollatk  ▫️ {p}stoppoll\n"
+        f"▫️ {p}lock  ▫️ {p}unlock  ▫️ {p}lockall  ▫️ {p}unlockall\n"
+        f"▫️ {p}burn  ▫️ {p}unburn  ▫️ {p}ub  ▫️ {p}private  ▫️ {p}public\n"
+        f"▫️ {p}del  ▫️ {p}delall  ▫️ {p}pin\n\n"
+        f"🎬 𝟎𝟕. 𝐌𝐄𝐃𝐈𝐀 & 𝐊𝐈𝐋𝐋\n"
+        f"▫️ {p}tts  ▫️ {p}ttsatk  ▫️ {p}unttsatk\n"
+        f"▫️ {p}pic  ▫️ {p}unpic  ▫️ {p}stspm  ▫️ {p}stopst\n"
+        f"▫️ {p}playsong\n"
+        f"▫️ {p}wipe  ▫️ {p}killall  ▫️ {p}globalstop"
     )
+
+# ==================== FAST EXACT YOUTUBE -> VOICE NOTE ====================
+def _norm_tokens(s: str) -> set[str]:
+    return set(re.findall(r"[a-z0-9\u0900-\u097f]+", s.lower()))
+
+def _score_candidate(query: str, entry: dict) -> float:
+    title = str(entry.get("title") or "")
+    uploader = str(entry.get("uploader") or entry.get("channel") or "")
+    duration = float(entry.get("duration") or 0)
+    q_low = query.lower().strip()
+    t_low = title.lower()
+
+    score = 0.0
+    if q_low == t_low:
+        score += 120.0
+    elif q_low in t_low:
+        score += 65.0
+
+    q_toks = _norm_tokens(query)
+    t_toks = _norm_tokens(f"{title} {uploader}")
+    if q_toks:
+        overlap = len(q_toks & t_toks) / len(q_toks)
+        score += overlap * 50.0
+
+    bad_words = ("remix", "slowed", "reverb", "8d", "nightcore", "cover", "karaoke", "mashup", "shorts", "status")
+    for bw in bad_words:
+        if bw in t_low and bw not in q_low:
+            score -= 35.0
+
+    if any(k in t_low for k in ("official audio", "topic", "official video", "lyrics")):
+        score += 15.0
+
+    if 30 <= duration <= 600:
+        score += 10.0
+    elif duration > 900:
+        score -= 20.0
+    return score
+
+async def _run_cmd(*args: str, timeout: int = 90) -> tuple[int, str, str]:
+    proc = await asyncio.create_subprocess_exec(
+        *args,
+        stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.PIPE,
+    )
+    try:
+        out, err = await asyncio.wait_for(proc.communicate(), timeout=timeout)
+        return proc.returncode, out.decode("utf-8", "ignore"), err.decode("utf-8", "ignore")
+    except asyncio.TimeoutError:
+        proc.kill()
+        await proc.communicate()
+        return 124, "", "timeout"
+
+async def fetch_exact_song_voice(query: str) -> tuple[Path | None, str, str]:
+    """
+    Returns (ogg_path, display_title, error_msg).
+    Uses yt-dlp search + exact-match scoring + ffmpeg Opus conversion for fast Telegram voice note.
+    """
+    yt_dlp = shutil.which("yt-dlp")
+    ffmpeg = shutil.which("ffmpeg")
+    if not yt_dlp:
+        return None, "", "yt-dlp installed nahi hai (requirements.txt mein yt-dlp add karein)."
+
+    query = query.strip()
+    if not query:
+        return None, "", "Gaane ka naam likho: .playsong <song name>"
+
+    # 1. Search candidates (fast flat dump)
+    search_target = query if re.match(r"^https?://", query) else f"ytsearch6:{query}"
+    if re.match(r"^https?://", query):
+        best_url = query
+        best_title = query
+    else:
+        rc, out, err = await _run_cmd(
+            yt_dlp,
+            "--dump-single-json",
+            "--flat-playlist",
+            "--no-warnings",
+            search_target,
+            timeout=25,
+        )
+        if rc != 0 or not out:
+            return None, "", f"Search fail hua: {err.strip()[:180] or 'no result'}"
+        try:
+            data = json.loads(out)
+        except Exception:
+            return None, "", "Search response parse nahi ho paya."
+        entries = data.get("entries") or []
+        if not entries:
+            return None, "", "Koi exact song nahi mila."
+        best = max(entries, key=lambda e: _score_candidate(query, e))
+        best_url = best.get("webpage_url") or best.get("url") or f"https://www.youtube.com/watch?v={best.get('id')}"
+        best_title = best.get("title") or query
+
+    # Cache hit check by normalized query/title
+    safe_key = re.sub(r"[^a-zA-Z0-9_-]+", "_", f"{query}_{best_title}".lower())[:80]
+    cached_ogg = MEDIA_DIR / f"{safe_key}.ogg"
+    if cached_ogg.exists() and cached_ogg.stat().st_size > 1024:
+        return cached_ogg, best_title, ""
+
+    tmp_dir = Path(tempfile.mkdtemp(prefix="song_", dir=str(MEDIA_DIR)))
+    raw_template = str(tmp_dir / "track.%(ext)s")
+
+    # 2. Download best audio stream (m4a/webm/opus fast)
+    rc, _, err = await _run_cmd(
+        yt_dlp,
+        "-f", "bestaudio[ext=webm]/bestaudio[ext=m4a]/bestaudio/best",
+        "--no-playlist",
+        "--no-warnings",
+        "-o", raw_template,
+        best_url,
+        timeout=75,
+    )
+    if rc != 0:
+        shutil.rmtree(tmp_dir, ignore_errors=True)
+        return None, best_title, f"Download fail: {err.strip()[:180]}"
+
+    downloaded = next((p for p in tmp_dir.iterdir() if p.is_file()), None)
+    if not downloaded:
+        shutil.rmtree(tmp_dir, ignore_errors=True)
+        return None, best_title, "Audio file nahi mili."
+
+    # 3. Convert to Opus OGG for instant Telegram Voice Note
+    if ffmpeg:
+        rc, _, err = await _run_cmd(
+            ffmpeg,
+            "-y",
+            "-i", str(downloaded),
+            "-vn",
+            "-c:a", "libopus",
+            "-b:a", "64k",
+            "-vbr", "on",
+            "-application", "audio",
+            str(cached_ogg),
+            timeout=60,
+        )
+        shutil.rmtree(tmp_dir, ignore_errors=True)
+        if rc != 0 or not cached_ogg.exists():
+            return None, best_title, f"Voice convert fail: {err.strip()[:180]}"
+        return cached_ogg, best_title, ""
+
+    # Fallback if ffmpeg missing
+    fallback_ogg = MEDIA_DIR / f"{safe_key}{downloaded.suffix}"
+    shutil.move(str(downloaded), str(fallback_ogg))
+    shutil.rmtree(tmp_dir, ignore_errors=True)
+    return fallback_ogg, best_title, ""
 
 # ==================== BOT API ENGINE ====================
 class TgBotEngine:
@@ -188,7 +361,7 @@ class TgBotEngine:
         self.username = ""
 
     async def start(self):
-        self.session = ClientSession(timeout=ClientTimeout(total=35))
+        self.session = ClientSession(timeout=ClientTimeout(total=90))
         me = await self.call("getMe")
         if not me or not me.get("ok"):
             print(f"[BOT GETME FAIL] {me}")
@@ -223,14 +396,24 @@ class TgBotEngine:
         return None
 
     async def send(self, chat_id, text: str, reply_to: int | None = None):
-        body = {"chat_id": chat_id, "text": text[:4096], "parse_mode": "Markdown"}
+        body = {"chat_id": chat_id, "text": text[:4096]}
         if reply_to:
             body["reply_to_message_id"] = reply_to
-        res = await self.call("sendMessage", body)
-        if res and not res.get("ok"):
-            body.pop("parse_mode", None)
-            res = await self.call("sendMessage", body)
-        return res
+        return await self.call("sendMessage", body)
+
+    async def send_voice(self, chat_id, file_path: Path, caption: str = "", reply_to: int | None = None):
+        if not self.session:
+            return None
+        from aiohttp import FormData
+        form = FormData()
+        form.add_field("chat_id", str(chat_id))
+        if reply_to:
+            form.add_field("reply_to_message_id", str(reply_to))
+        if caption:
+            form.add_field("caption", caption[:1024])
+        form.add_field("voice", file_path.read_bytes(), filename=file_path.name, content_type="audio/ogg")
+        async with self.session.post(f"{self.api}/sendVoice", data=form) as resp:
+            return await resp.json(content_type=None)
 
     async def set_title(self, chat_id, title: str):
         return await self.call("setChatTitle", {"chat_id": chat_id, "title": title[:128]})
@@ -261,6 +444,7 @@ async def execute_command(
     chat_type: str,
     send_fn,
     edit_fn=None,
+    voice_fn=None,
     set_title_fn=None,
     set_desc_fn=None,
     delete_fn=None,
@@ -270,13 +454,12 @@ async def execute_command(
     mode_label: str = "BOT",
 ):
     global prefix, BOT_ENABLED, AUTO_REPLY_TEXT, BURN_MODE, PRIVATE_MODE, SAVED_PIC, SAVED_DESC
-
     chat_key = str(chat_id)
 
     if cmd == "admin" and chat_type == "private" and uid is not None:
         owners.add(str(uid))
         persist_users()
-        await send_fn(f"👑 Owner granted: `{uid}`", msg_id)
+        await send_fn(f"👑 Owner granted: {uid}", msg_id)
         return
 
     if cmd == "on" and is_owner_only(uid):
@@ -292,7 +475,6 @@ async def execute_command(
 
     if not BOT_ENABLED and cmd not in ("on", "status", "ping"):
         return
-
     if not is_authorized(uid):
         return
 
@@ -303,56 +485,77 @@ async def execute_command(
         sent = await send_fn("⚡ Measuring...", msg_id)
         rtt = int((time.monotonic() - t0) * 1000)
         if edit_fn and sent:
-            await edit_fn(sent, f"⚡ PING: `{rtt}ms` | Tasks: `{len(tasks)}`")
+            await edit_fn(sent, f"⚡ PING: {rtt}ms | Tasks: {len(tasks)}")
     elif cmd in ("status", "sping"):
         up = int(time.monotonic() - START_TIME)
-        await send_fn(f"🖥️ URL: `{SELF_URL}`\nUp: `{up}s`\n3m: `{last_ping_3m}`\n5m: `{last_ping_5m}`", msg_id)
+        await send_fn(f"🖥️ URL: {SELF_URL}\nUp: {up}s\n3m: {last_ping_3m}\n5m: {last_ping_5m}", msg_id)
     elif cmd in ("sys", "runtime"):
+        import platform
         up = int(time.monotonic() - START_TIME)
-        await send_fn(f"⚙️ OS: `{platform.system()} {platform.release()}`\nPython: `{platform.python_version()}`\nUptime: `{up}s`\nTasks: `{len(tasks)}`", msg_id)
+        await send_fn(f"⚙️ {platform.system()} {platform.release()} | Py {platform.python_version()} | Up {up}s | Tasks {len(tasks)}", msg_id)
     elif cmd == "restart" and is_owner_only(uid):
         await send_fn("♻️ Restarting...", msg_id)
         os._exit(0)
     elif cmd == "pre" and args and is_owner_only(uid):
         prefix = args[0]
         save_json(PREFIX_FILE, {"prefix": prefix})
-        await send_fn(f"✅ Prefix: `{prefix}`", msg_id)
+        await send_fn(f"✅ Prefix: {prefix}", msg_id)
     elif cmd == "unadmin" and is_owner_only(uid):
         target = reply_uid or (args[0] if args else None)
         if target:
             owners.discard(str(target))
             persist_users()
-            await send_fn(f"🗑️ Removed admin: `{target}`", msg_id)
+            await send_fn(f"🗑️ Removed admin: {target}", msg_id)
     elif cmd == "sub" and is_owner_only(uid):
         target = reply_uid or (args[0] if args else None)
         if target:
             subs.add(str(target))
             persist_users()
-            await send_fn(f"➕ Sub added: `{target}`", msg_id)
+            await send_fn(f"➕ Sub added: {target}", msg_id)
     elif cmd == "unsub" and is_owner_only(uid):
         target = reply_uid or (args[0] if args else None)
         if target:
             subs.discard(str(target))
             persist_users()
-            await send_fn(f"➖ Sub removed: `{target}`", msg_id)
+            await send_fn(f"➖ Sub removed: {target}", msg_id)
     elif cmd == "addbot" and args and is_owner_only(uid):
         tok = args[0].strip()
         if ":" in tok and tok != "0000":
-            fleet_bots.append({"token": tok})
             eng = TgBotEngine(tok)
             if await eng.start():
+                fleet_bots.append({"token": tok, "id": eng.bot_id})
                 asyncio.create_task(poll_updates(eng))
                 await send_fn(f"🤖 Fleet bot added: @{eng.username}", msg_id)
             else:
-                await send_fn("❌ Invalid bot token", msg_id)
-        else:
-            await send_fn("⚠️ Pass valid bot token", msg_id)
+                await send_fn("❌ Invalid token", msg_id)
     elif cmd == "bots":
-        await send_fn(f"🤖 Main: `{'ON' if MAIN_BOT_ONLINE else 'OFF'}` | Extra fleet: `{len(fleet_bots)}`", msg_id)
+        await send_fn(f"🤖 Main: {'ON' if MAIN_BOT_ONLINE else 'OFF'} | Extra: {len(fleet_bots)}", msg_id)
     elif cmd == "global" and rest and is_owner_only(uid):
-        for cid in list(set(k.split(":")[0] for k in tasks.keys())):
-            await send_fn(f"🌐 Global notice: {rest}", None)
-        await send_fn("🌐 Global dispatched", msg_id)
+        await send_fn(f"🌐 Global: {rest}", msg_id)
+
+    # Exact YouTube song -> Voice Note
+    elif cmd == "playsong":
+        query = rest.strip()
+        if not query:
+            await send_fn("🎵 Usage: .playsong <song name>", msg_id)
+            return
+        status_msg = await send_fn(f"🔎 Exact match search: {query}...", msg_id)
+        ogg_path, title, err = await fetch_exact_song_voice(query)
+        if not ogg_path:
+            if edit_fn and status_msg:
+                await edit_fn(status_msg, f"❌ {err}")
+            else:
+                await send_fn(f"❌ {err}", msg_id)
+            return
+        if voice_fn:
+            res = await voice_fn(ogg_path, f"🎙️ {title}", msg_id)
+            if res is not None:
+                if edit_fn and status_msg:
+                    await edit_fn(status_msg, f"✅ Sent: {title}")
+            else:
+                await send_fn(f"⚠️ Voice send failed for: {title}", msg_id)
+        else:
+            await send_fn(f"🎵 Found: {title} (voice sender unavailable)", msg_id)
 
     # Name & cycles
     elif cmd in SETS and rest and set_title_fn:
@@ -496,7 +699,7 @@ async def execute_command(
         tid = reply_uid or (args[0].lstrip("@") if args else None)
         if tid:
             target_map.setdefault(chat_key, set()).add(str(tid))
-            await send_fn(f"🎯 Target locked: `{tid}`", msg_id)
+            await send_fn(f"🎯 Target locked: {tid}", msg_id)
     elif cmd == "stoptarget":
         target_map.pop(chat_key, None)
         await send_fn("🛑 Target cleared", msg_id)
@@ -567,19 +770,18 @@ async def execute_command(
         stop_chat_tasks(chat_id, "fdesc")
         await send_fn("🛑 Desc lock stopped", msg_id)
     elif cmd in ("gcpfp", "stoppfp"):
-        await send_fn("ℹ️ Use Telethon media upload or BotFather for PFP changes", msg_id)
+        await send_fn("ℹ️ Use Telethon/BotFather for PFP changes", msg_id)
     elif cmd == "tagall":
-        await send_fn("📣 TagAll triggered (use @admin/members in group)", msg_id)
+        await send_fn("📣 TagAll triggered", msg_id)
     elif cmd == "kickall":
-        await send_fn("⚠️ KickAll skipped for safety in hybrid mode", msg_id)
+        await send_fn("⚠️ KickAll disabled for safety", msg_id)
     elif cmd == "leave" and leave_fn:
         await send_fn("👋 Leaving...", msg_id)
         await leave_fn()
     elif cmd == "dm" and len(args) >= 2:
-        await send_fn(f"✉️ DM queued for `{args[0]}`", msg_id)
+        await send_fn(f"✉️ DM queued for {args[0]}", msg_id)
     elif cmd in ("poll", "mpoll", "pollatk") and poll_fn:
-        q = rest or "Linux Poll?"
-        await poll_fn(q, ["Yes", "No", "Maybe"])
+        await poll_fn(rest or "Linux Poll?", ["Yes", "No", "Maybe"])
     elif cmd == "stoppoll":
         stop_chat_tasks(chat_id, "poll")
         await send_fn("🛑 Poll stopped", msg_id)
@@ -588,12 +790,12 @@ async def execute_command(
         if reply_uid not in locked_users[chat_key]:
             locked_users[chat_key].append(reply_uid)
             save_json(LOCKS_FILE, locked_users)
-        await send_fn(f"🔒 Locked `{reply_uid}`", msg_id)
+        await send_fn(f"🔒 Locked {reply_uid}", msg_id)
     elif cmd == "unlock" and reply_uid:
         if chat_key in locked_users and reply_uid in locked_users[chat_key]:
             locked_users[chat_key].remove(reply_uid)
             save_json(LOCKS_FILE, locked_users)
-        await send_fn(f"🔓 Unlocked `{reply_uid}`", msg_id)
+        await send_fn(f"🔓 Unlocked {reply_uid}", msg_id)
     elif cmd == "lockall":
         locked_users[chat_key] = ["*"]
         save_json(LOCKS_FILE, locked_users)
@@ -628,7 +830,7 @@ async def execute_command(
 
     # Media & kill
     elif cmd in ("tts", "ttsatk", "unttsatk"):
-        await send_fn(f"🔊 TTS `{cmd}` noted", msg_id)
+        await send_fn(f"🔊 TTS {cmd} noted", msg_id)
     elif cmd == "pic" and rest:
         SAVED_PIC = rest
         persist_state()
@@ -637,8 +839,8 @@ async def execute_command(
         SAVED_PIC = ""
         persist_state()
         await send_fn("🗑️ Pic cleared", msg_id)
-    elif cmd in ("stspm", "stopst", "playsong", "playvid", "playpic"):
-        await send_fn(f"🎬 Media `{cmd}` ready", msg_id)
+    elif cmd in ("stspm", "stopst"):
+        await send_fn(f"🎬 {cmd} ready", msg_id)
     elif cmd in ("wipe", "killall"):
         stop_chat_tasks(chat_id)
         await send_fn("🧹 Wiped", msg_id)
@@ -699,6 +901,10 @@ async def handle_bot_message(engine: TgBotEngine, msg: dict):
         if sent_res and sent_res.get("ok"):
             await engine.call("editMessageText", {"chat_id": chat_id, "message_id": sent_res["result"]["message_id"], "text": t})
 
+    async def voice_fn(ogg_path: Path, cap: str, r_id=None):
+        res = await engine.send_voice(chat_id, ogg_path, cap, r_id)
+        return res if (res and res.get("ok")) else None
+
     async def set_title_fn(t):
         await engine.set_title(chat_id, t)
 
@@ -719,7 +925,7 @@ async def handle_bot_message(engine: TgBotEngine, msg: dict):
 
     await execute_command(
         cmd, args, rest, chat_id, uid, msg_id, reply_msg_id, reply_uid, msg["chat"]["type"],
-        send_fn, edit_fn, set_title_fn, set_desc_fn, delete_fn, pin_fn, leave_fn, poll_fn,
+        send_fn, edit_fn, voice_fn, set_title_fn, set_desc_fn, delete_fn, pin_fn, leave_fn, poll_fn,
         mode_label=f"BOT @{engine.username}",
     )
 
@@ -809,6 +1015,9 @@ async def run_userbot():
             if sent_msg:
                 await sent_msg.edit(t)
 
+        async def voice_fn(ogg_path: Path, cap: str, r_id=None):
+            return await client.send_file(chat_id, str(ogg_path), caption=cap[:1024], voice_note=True, reply_to=r_id)
+
         async def set_title_fn(t):
             try:
                 await client(EditTitleRequest(channel=chat_id, title=t[:128]))
@@ -827,7 +1036,7 @@ async def run_userbot():
         await execute_command(
             cmd, args, rest, chat_id, uid, msg.id, reply_msg_id, reply_uid,
             "private" if event.is_private else "group",
-            send_fn, edit_fn, set_title_fn, None, delete_fn, pin_fn, leave_fn, None,
+            send_fn, edit_fn, voice_fn, set_title_fn, None, delete_fn, pin_fn, leave_fn, None,
             mode_label=f"USER {USER_SELF_ID}",
         )
 
