@@ -1,939 +1,809 @@
-import asyncio
-import json
-import os
-import re
-import shutil
-import tempfile
-import time
-from pathlib import Path
-from aiohttp import web, ClientSession, ClientTimeout, FormData
+import { Telegraf } from 'telegraf';
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+import { execSync } from 'child_process';
 
-from telethon import TelegramClient, events
-from telethon.errors import FloodWaitError, RPCError
-from telethon.sessions import StringSession
-from telethon.tl.functions.channels import EditTitleRequest, InviteToChannelRequest, LeaveChannelRequest
-from telethon.tl.functions.messages import AddChatUserRequest, ImportChatInviteRequest, SendReactionRequest
-from telethon.tl.types import ReactionEmoji
+// ==================== ULTRA ANTI-CRASH SYSTEM ====================
+process.on('uncaughtException', (err) => {
+    console.log(`[ANTI-CRASH] ${err?.message || err}`);
+});
+process.on('unhandledRejection', (reason) => {
+    console.log(`[ANTI-REJECTION] ${reason?.message || reason}`);
+});
+process.setMaxListeners(0);
 
-# ==================== CONFIG ====================
-DEFAULT_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "9085733577:AAGA3pNG1vJ6KYrlH7BBppm-UZmVYVrTL9E").strip()
-DEFAULT_OWNER_ID = os.getenv("OWNER_ID", "6746030040").strip()
+// ==================== BOOTSTRAP CONFIG (USER PROVIDED) ====================
+const BOOTSTRAP = {
+    primaryToken: process.env.BOT_TOKEN || '9085733577:AAGA3pNG1vJ6KYrlH7BBppm-UZmVYVrTL9E',
+    defaultOwnerId: Number(process.env.OWNER_ID || 6746030040),
+    apiId: Number(process.env.TG_API_ID || 34640941),
+    harshApi: process.env.HARSH_API || '8271ede093e2d7ec0d021872448da126'
+};
 
-API_ID = int(os.getenv("API_ID", "34640941").strip() or "0")
-API_HASH = os.getenv("API_HASH", "8271ede093e2d7ec0d021872448da126").strip()
-TG_SESSION = os.getenv("TG_SESSION", "").strip()
+// ==================== STORAGE & JSON HELPERS ====================
+const DATA_DIR = path.join(process.cwd(), 'data');
+const PATH_USERS = path.join(DATA_DIR, 'users.json');
+const PATH_BOTS = path.join(DATA_DIR, 'bots.json');
+const PATH_CFG = path.join(DATA_DIR, 'config.json');
+const PATH_LOCKS = path.join(DATA_DIR, 'lockedUsers.json');
+const PATH_BURNED = path.join(DATA_DIR, 'burnedUsers.json');
+const PATH_TIMING = path.join(DATA_DIR, 'timing.json');
+const PATH_TASKS = path.join(DATA_DIR, 'activeTasks.json');
 
-PORT = int(os.getenv("PORT", "3000"))
-SELF_URL = (
-    os.getenv("RAILWAY_PUBLIC_DOMAIN")
-    and f"https://{os.getenv('RAILWAY_PUBLIC_DOMAIN')}"
-) or os.getenv("APP_URL") or f"http://127.0.0.1:{PORT}"
+fs.mkdirSync(DATA_DIR, { recursive: true });
 
-BASE_DIR = Path.home() / "linux_tg_hybrid"
-DATA_DIR = BASE_DIR / "data"
-MEDIA_DIR = BASE_DIR / "media_cache"
-DATA_DIR.mkdir(parents=True, exist_ok=True)
-MEDIA_DIR.mkdir(parents=True, exist_ok=True)
-
-USERS_FILE = DATA_DIR / "users.json"
-PREFIX_FILE = DATA_DIR / "prefix.json"
-LOCKS_FILE = DATA_DIR / "locked.json"
-STATE_FILE = DATA_DIR / "state.json"
-
-SETS = {
-    "f1": ["🤡", "🥸", "😶‍🌫️", "🫠", "🥴", "🤑", "😈", "👿", "😵‍💫", "🤧", "🥲", "😬", "🫡", "🧑‍💻", "🧐"],
-    "f2": ["🎋", "🎍", "🪴", "🎑", "🌾", "🍀", "🌴", "🪦", "🌵", "🎄", "🍄", "🍃", "🌿", "🍁"],
-    "f3": ["🍕", "🍔", "🌮", "🍜", "🍣", "🍩", "🧁", "🍰", "🧋", "🥞", "🫔", "🥙", "🧆", "🥗", "🫕"],
-    "f4": ["🏗️", "🏚️", "🏠", "🏡", "🏢", "🏣", "🏤", "🏥", "🏦", "🏧", "🏨", "🏩", "🏪", "🏫", "🏬"],
-    "f5": ["⚽", "🏀", "🏈", "⚾", "🎾", "🏐", "🥏", "🎱", "🏑", "🏒", "🥍", "🏸", "🥊", "🪃"],
-    "f6": ["🎸", "🎹", "🎺", "🎻", "🥁", "🪕", "🎷", "🪗", "🎙️", "🎚️", "🎛️", "📻", "🪘", "🪈", "🎼"],
-    "f7": ["🚂", "🛳️", "🏎️", "🚁", "🛻", "🚡", "🛶", "🚤", "🚠", "🛺", "🚜", "🏍️", "🛵", "🚲", "🛴"],
+function readJson(filePath, def) {
+    try {
+        if (fs.existsSync(filePath)) return JSON.parse(fs.readFileSync(filePath, 'utf8'));
+    } catch (_) {}
+    return typeof def === 'function' ? def() : JSON.parse(JSON.stringify(def));
 }
-ALL_EMOJIS = [e for arr in SETS.values() for e in arr]
-
-def load_json(p: Path, default):
-    try:
-        if p.exists():
-            return json.loads(p.read_text(encoding="utf-8"))
-    except Exception as e:
-        print(f"[JSON LOAD ERR] {p}: {e}")
-    return default
-
-def save_json(p: Path, data):
-    tmp = p.with_suffix(".tmp")
-    tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
-    tmp.replace(p)
-
-users_data = load_json(USERS_FILE, {"owners": [], "subs": []})
-owners = set(str(x) for x in users_data.get("owners", []) if str(x).isdigit())
-subs = set(str(x) for x in users_data.get("subs", []) if str(x).isdigit())
-if DEFAULT_OWNER_ID.isdigit():
-    owners.add(DEFAULT_OWNER_ID)
-
-prefix = str(load_json(PREFIX_FILE, {"prefix": "."}).get("prefix", "."))
-locked_users: dict[str, list[str]] = load_json(LOCKS_FILE, {})
-state_data = load_json(
-    STATE_FILE,
-    {"enabled": True, "auto_reply": "", "burn": False, "private": False, "pic": "", "desc": ""},
-)
-
-BOT_ENABLED = bool(state_data.get("enabled", True))
-AUTO_REPLY_TEXT = str(state_data.get("auto_reply", ""))
-BURN_MODE = bool(state_data.get("burn", False))
-PRIVATE_MODE = bool(state_data.get("private", False))
-SAVED_PIC = str(state_data.get("pic", ""))
-SAVED_DESC = str(state_data.get("desc", ""))
-
-START_TIME = time.monotonic()
-last_ping_3m = None
-last_ping_5m = None
-auto_react_chats: set[str] = set()
-tasks: dict[str, asyncio.Task] = {}
-reply_all_map: dict[str, str] = {}
-fleet_bots: list[dict] = []
-emoji_cursor = 0
-USER_SELF_ID: int | None = None
-USER_CLIENT: TelegramClient | None = None
-MAIN_BOT_ONLINE = False
-MAIN_BOT_USERNAME = ""
-
-def progress_bar(done: int, total: int, width: int = 10) -> str:
-    if total <= 0:
-        return f"[{'█' * width}] 100%"
-    ratio = max(0.0, min(1.0, done / total))
-    filled = int(round(ratio * width))
-    return f"[{'█' * filled}{'░' * (width - filled)}] {int(ratio * 100)}%"
-
-def persist_users():
-    save_json(USERS_FILE, {"owners": sorted(owners), "subs": sorted(subs)})
-
-def persist_state():
-    save_json(STATE_FILE, {
-        "enabled": BOT_ENABLED,
-        "auto_reply": AUTO_REPLY_TEXT,
-        "burn": BURN_MODE,
-        "private": PRIVATE_MODE,
-        "pic": SAVED_PIC,
-        "desc": SAVED_DESC,
-    })
-
-def next_emoji() -> str:
-    global emoji_cursor
-    em = ALL_EMOJIS[emoji_cursor % len(ALL_EMOJIS)]
-    emoji_cursor += 1
-    return em
-
-def is_authorized(uid) -> bool:
-    if uid is None:
-        return False
-    s = str(uid)
-    if not owners:
-        return True
-    if USER_SELF_ID is not None and uid == USER_SELF_ID:
-        return True
-    return s in owners or s in subs
-
-def is_owner_only(uid) -> bool:
-    if uid is None:
-        return False
-    if USER_SELF_ID is not None and uid == USER_SELF_ID:
-        return True
-    return str(uid) in owners
-
-def stop_chat_tasks(chat_id, suffix: str | None = None):
-    key_prefix = f"{chat_id}:"
-    for k in [k for k in list(tasks.keys()) if k.startswith(key_prefix)]:
-        if suffix is None or k.split(":", 1)[1].startswith(suffix):
-            t = tasks.pop(k, None)
-            if t and not t.done():
-                t.cancel()
-    if suffix is None:
-        reply_all_map.pop(str(chat_id), None)
-        auto_react_chats.discard(str(chat_id))
-
-def spawn_loop(key: str, coro):
-    old = tasks.get(key)
-    if old and not old.done():
-        old.cancel()
-    tasks[key] = asyncio.create_task(coro)
-
-def paired_bots_list() -> list[str]:
-    names = []
-    if MAIN_BOT_ONLINE and MAIN_BOT_USERNAME:
-        names.append(f"@{MAIN_BOT_USERNAME} (MAIN)")
-    for b in fleet_bots:
-        uname = b.get("username") or str(b.get("id") or "BOT")
-        names.append(f"@{uname}" if not str(uname).startswith("@") else str(uname))
-    return names
-
-def format_menu(mode_label: str = "HYBRID") -> str:
-    up = int(time.monotonic() - START_TIME)
-    bots = paired_bots_list()
-    p = prefix
-    react_state = "All-NC Cycle" if auto_react_chats else "Idle"
-    ub_state = "ON" if USER_CLIENT is not None else "OFF"
-    return (
-        f"🐧 ⚡ 𝐋𝐈𝐍𝐔𝐗 𝐌𝐀𝐒𝐓𝐄𝐑 𝐌𝐄𝐍𝐔 ⚡ 🐧\n"
-        f"┣━ 🎛️ Prefix: {p}   🤖 Bots: {len(bots)}   👤 UB: {ub_state}\n"
-        f"┗━ 📡 Ping: 3m/5m  🎭 React: {react_state} ({mode_label} • {up}s)\n"
-        f"• @ | {p}bots | {p}ping | {p}status | {p}pre !\n"
-        f"• {p}addbot <token> | {p}invitegc <gc|link> @u1 @u2\n"
-        f"• {p}dm <user_id|@user> <txt> | {p}autoreply <txt> | {p}autoreply off\n"
-        f"• {p}playsong <name> | {p}name <txt> | {p}desc <txt> | {p}pin | {p}del | {p}leave"
-    )
-
-# ==================== FAST EXACT YOUTUBE -> VOICE NOTE ====================
-def _norm_tokens(s: str) -> set[str]:
-    return set(re.findall(r"[a-z0-9\u0900-\u097f]+", s.lower()))
-
-def _score_candidate(query: str, entry: dict) -> float:
-    title = str(entry.get("title") or "")
-    uploader = str(entry.get("uploader") or entry.get("channel") or "")
-    duration = float(entry.get("duration") or 0)
-    q_low = query.lower().strip()
-    t_low = title.lower()
-
-    score = 0.0
-    if q_low == t_low:
-        score += 120.0
-    elif q_low in t_low:
-        score += 65.0
-
-    q_toks = _norm_tokens(query)
-    t_toks = _norm_tokens(f"{title} {uploader}")
-    if q_toks:
-        overlap = len(q_toks & t_toks) / len(q_toks)
-        score += overlap * 50.0
-
-    bad_words = ("remix", "slowed", "reverb", "8d", "nightcore", "cover", "karaoke", "mashup", "shorts", "status")
-    for bw in bad_words:
-        if bw in t_low and bw not in q_low:
-            score -= 35.0
-
-    if any(k in t_low for k in ("official audio", "topic", "official video", "lyrics")):
-        score += 15.0
-
-    if 30 <= duration <= 600:
-        score += 10.0
-    elif duration > 900:
-        score -= 20.0
-    return score
-
-async def _run_cmd(*args: str, timeout: int = 90) -> tuple[int, str, str]:
-    proc = await asyncio.create_subprocess_exec(
-        *args,
-        stdout=asyncio.subprocess.PIPE,
-        stderr=asyncio.subprocess.PIPE,
-    )
-    try:
-        out, err = await asyncio.wait_for(proc.communicate(), timeout=timeout)
-        return proc.returncode, out.decode("utf-8", "ignore"), err.decode("utf-8", "ignore")
-    except asyncio.TimeoutError:
-        proc.kill()
-        await proc.communicate()
-        return 124, "", "timeout"
-
-async def fetch_exact_song_voice(query: str, progress_cb=None) -> tuple[Path | None, str, str]:
-    yt_dlp = shutil.which("yt-dlp")
-    ffmpeg = shutil.which("ffmpeg")
-    if not yt_dlp:
-        return None, "", "yt-dlp installed nahi hai (requirements.txt mein yt-dlp add karein)."
-
-    query = query.strip()
-    if not query:
-        return None, "", "Gaane ka naam likho: .playsong <song name>"
-
-    if progress_cb:
-        await progress_cb(f"🔎 Searching {progress_bar(1, 4)}...")
-
-    if re.match(r"^https?://", query):
-        best_url = query
-        best_title = query
-    else:
-        rc, out, err = await _run_cmd(
-            yt_dlp, "--dump-single-json", "--flat-playlist", "--no-warnings", f"ytsearch6:{query}", timeout=25
-        )
-        if rc != 0 or not out:
-            return None, "", f"Search fail hua: {err.strip()[:180] or 'no result'}"
-        try:
-            data = json.loads(out)
-        except Exception:
-            return None, "", "Search response parse nahi ho paya."
-        entries = data.get("entries") or []
-        if not entries:
-            return None, "", "Koi exact song nahi mila."
-        best = max(entries, key=lambda e: _score_candidate(query, e))
-        best_url = best.get("webpage_url") or best.get("url") or f"https://www.youtube.com/watch?v={best.get('id')}"
-        best_title = best.get("title") or query
-
-    safe_key = re.sub(r"[^a-zA-Z0-9_-]+", "_", f"{query}_{best_title}".lower())[:80]
-    cached_ogg = MEDIA_DIR / f"{safe_key}.ogg"
-    if cached_ogg.exists() and cached_ogg.stat().st_size > 1024:
-        if progress_cb:
-            await progress_cb(f"⚡ Cache hit {progress_bar(4, 4)}")
-        return cached_ogg, best_title, ""
-
-    if progress_cb:
-        await progress_cb(f"⬇️ Downloading {progress_bar(2, 4)} • {best_title[:45]}")
-
-    tmp_dir = Path(tempfile.mkdtemp(prefix="song_", dir=str(MEDIA_DIR)))
-    raw_template = str(tmp_dir / "track.%(ext)s")
-
-    rc, _, err = await _run_cmd(
-        yt_dlp, "-f", "bestaudio[ext=webm]/bestaudio[ext=m4a]/bestaudio/best",
-        "--no-playlist", "--no-warnings", "-o", raw_template, best_url, timeout=75
-    )
-    if rc != 0:
-        shutil.rmtree(tmp_dir, ignore_errors=True)
-        return None, best_title, f"Download fail: {err.strip()[:180]}"
-
-    downloaded = next((p for p in tmp_dir.iterdir() if p.is_file()), None)
-    if not downloaded:
-        shutil.rmtree(tmp_dir, ignore_errors=True)
-        return None, best_title, "Audio file nahi mili."
-
-    if progress_cb:
-        await progress_cb(f"🎛️ Encoding OGG {progress_bar(3, 4)}...")
-
-    if ffmpeg:
-        rc, _, err = await _run_cmd(
-            ffmpeg, "-y", "-i", str(downloaded), "-vn", "-c:a", "libopus", "-b:a", "64k",
-            "-vbr", "on", "-application", "audio", str(cached_ogg), timeout=60
-        )
-        shutil.rmtree(tmp_dir, ignore_errors=True)
-        if rc != 0 or not cached_ogg.exists():
-            return None, best_title, f"Voice convert fail: {err.strip()[:180]}"
-        return cached_ogg, best_title, ""
-
-    fallback_ogg = MEDIA_DIR / f"{safe_key}{downloaded.suffix}"
-    shutil.move(str(downloaded), str(fallback_ogg))
-    shutil.rmtree(tmp_dir, ignore_errors=True)
-    return fallback_ogg, best_title, ""
-
-# ==================== BOT API ENGINE ====================
-class TgBotEngine:
-    def __init__(self, token: str):
-        self.token = token
-        self.api = f"https://api.telegram.org/bot{token}"
-        self.session: ClientSession | None = None
-        self.bot_id = None
-        self.username = ""
-
-    async def start(self):
-        self.session = ClientSession(timeout=ClientTimeout(total=90))
-        me = await self.call("getMe")
-        if not me or not me.get("ok"):
-            print(f"[BOT GETME FAIL] {me}")
-            await self.close()
-            return False
-        self.bot_id = me["result"]["id"]
-        self.username = me["result"].get("username", "")
-        await self.call("deleteWebhook", {"drop_pending_updates": True})
-        print(f"[BOT ONLINE] @{self.username} ({self.bot_id})")
-        return True
-
-    async def close(self):
-        if self.session and not self.session.closed:
-            await self.session.close()
-            self.session = None
-
-    async def call(self, method: str, payload: dict | None = None):
-        if not self.session or self.session.closed:
-            return None
-        for _ in range(3):
-            try:
-                async with self.session.post(f"{self.api}/{method}", json=payload or {}) as resp:
-                    data = await resp.json(content_type=None)
-                    if resp.status == 429:
-                        retry = int(data.get("parameters", {}).get("retry_after", 2))
-                        await asyncio.sleep(max(retry, 1))
-                        continue
-                    if not data.get("ok") and method != "getUpdates":
-                        print(f"[BOT API ERR] {method}: {data}")
-                    return data
-            except Exception as e:
-                print(f"[BOT CALL EXC] {method}: {e}")
-                await asyncio.sleep(0.4)
-        return None
-
-    async def send(self, chat_id, text: str, reply_to: int | None = None):
-        body = {"chat_id": chat_id, "text": text[:4096]}
-        if reply_to:
-            body["reply_to_message_id"] = reply_to
-        return await self.call("sendMessage", body)
-
-    async def send_voice(self, chat_id, file_path: Path, caption: str = "", reply_to: int | None = None):
-        if not self.session or self.session.closed:
-            return None
-        form = FormData()
-        form.add_field("chat_id", str(chat_id))
-        if reply_to:
-            form.add_field("reply_to_message_id", str(reply_to))
-        if caption:
-            form.add_field("caption", caption[:1024])
-        form.add_field("voice", file_path.read_bytes(), filename=file_path.name, content_type="audio/ogg")
-        async with self.session.post(f"{self.api}/sendVoice", data=form) as resp:
-            return await resp.json(content_type=None)
-
-    async def set_title(self, chat_id, title: str):
-        return await self.call("setChatTitle", {"chat_id": chat_id, "title": title[:128]})
-
-    async def set_desc(self, chat_id, desc: str):
-        return await self.call("setChatDescription", {"chat_id": chat_id, "description": desc[:255]})
-
-    async def react(self, chat_id, msg_id: int, emoji: str):
-        return await self.call(
-            "setMessageReaction",
-            {
-                "chat_id": chat_id,
-                "message_id": msg_id,
-                "reaction": [{"type": "emoji", "emoji": emoji}],
-                "is_big": False,
-            },
-        )
-
-async def bulk_invite_usernames(target_chat: str, usernames: list[str], progress_cb=None) -> str:
-    if USER_CLIENT is None:
-        return "❌ Userbot online nahi hai (valid Telethon TG_SESSION set karein)."
-    clean_users = [u.lstrip("@").strip() for u in usernames if u.strip()]
-    if not clean_users:
-        return "❌ Kam se kam ek @username do."
-
-    entity = None
-    try:
-        m = re.search(r"(?:t\.me/\+|joinchat/)([A-Za-z0-9_-]+)", target_chat)
-        if m:
-            res = await USER_CLIENT(ImportChatInviteRequest(m.group(1)))
-            entity = res.chats[0] if res.chats else None
-        elif re.fullmatch(r"-?\d+", target_chat):
-            entity = await USER_CLIENT.get_entity(int(target_chat))
-        else:
-            entity = await USER_CLIENT.get_entity(target_chat)
-    except Exception as e:
-        return f"❌ GC resolve fail: {e}"
-
-    ok_list, fail_list = [], []
-    total = len(clean_users)
-    for idx, uname in enumerate(clean_users, start=1):
-        try:
-            user_ent = await USER_CLIENT.get_entity(uname)
-            try:
-                await USER_CLIENT(InviteToChannelRequest(entity, [user_ent]))
-            except TypeError:
-                await USER_CLIENT(AddChatUserRequest(entity.id, user_ent, fwd_limit=5))
-            ok_list.append(f"@{uname}")
-        except FloodWaitError as e:
-            fail_list.append(f"@{uname} (flood {e.seconds}s)")
-            await asyncio.sleep(min(e.seconds + 1, 10))
-        except Exception as e:
-            fail_list.append(f"@{uname} ({str(e)[:40]})")
-        if progress_cb and (idx == total or idx % 2 == 0):
-            await progress_cb(f"👥 Inviting {progress_bar(idx, total)} ({idx}/{total})")
-        await asyncio.sleep(0.8)
-
-    return (
-        f"✅ Done {progress_bar(total, total)}\n"
-        f"Added ({len(ok_list)}): {', '.join(ok_list) or 'none'}\n"
-        f"Failed ({len(fail_list)}): {', '.join(fail_list) or 'none'}"
-    )
-
-async def execute_command(
-    cmd: str,
-    args: list[str],
-    rest: str,
-    chat_id,
-    uid,
-    msg_id: int | None,
-    reply_msg_id: int | None,
-    reply_uid: str | None,
-    chat_type: str,
-    send_fn,
-    edit_fn=None,
-    voice_fn=None,
-    set_title_fn=None,
-    set_desc_fn=None,
-    delete_fn=None,
-    pin_fn=None,
-    leave_fn=None,
-    poll_fn=None,
-    mode_label: str = "BOT",
-):
-    global prefix, BOT_ENABLED, AUTO_REPLY_TEXT, BURN_MODE, PRIVATE_MODE, SAVED_PIC, SAVED_DESC
-    chat_key = str(chat_id)
-
-    if cmd == "admin" and chat_type == "private" and uid is not None:
-        owners.add(str(uid))
-        persist_users()
-        await send_fn(f"👑 Owner granted: {uid} {progress_bar(1, 1)}", msg_id)
-        return
-
-    if cmd == "on" and is_owner_only(uid):
-        BOT_ENABLED = True
-        persist_state()
-        await send_fn(f"✅ Bot enabled {progress_bar(1, 1)}", msg_id)
-        return
-    if cmd == "off" and is_owner_only(uid):
-        BOT_ENABLED = False
-        persist_state()
-        await send_fn(f"🛑 Bot paused {progress_bar(1, 1)}", msg_id)
-        return
-
-    if not BOT_ENABLED and cmd not in ("on", "status", "ping"):
-        return
-    if not is_authorized(uid):
-        return
-
-    if cmd in ("menu", "help", "start", "linux"):
-        await send_fn(format_menu(mode_label), msg_id)
-    elif cmd in ("@", "fleet"):
-        bots = paired_bots_list()
-        body = "\n".join(f"• {b}" for b in bots) if bots else "• Koi bot paired nahi hai"
-        await send_fn(f"🤖 𝐏𝐀𝐈𝐑𝐄𝐃 𝐁𝐎𝐓𝐒 ({len(bots)}) {progress_bar(1, 1)}\n{body}", msg_id)
-    elif cmd == "ping":
-        t0 = time.monotonic()
-        sent = await send_fn(f"⚡ Measuring {progress_bar(1, 2)}...", msg_id)
-        rtt = int((time.monotonic() - t0) * 1000)
-        if edit_fn and sent:
-            await edit_fn(sent, f"⚡ PING: {rtt}ms | Tasks: {len(tasks)} {progress_bar(2, 2)}")
-    elif cmd in ("status", "sping"):
-        up = int(time.monotonic() - START_TIME)
-        await send_fn(f"🖥️ URL: {SELF_URL}\nUp: {up}s\n3m: {last_ping_3m}\n5m: {last_ping_5m}", msg_id)
-    elif cmd in ("sys", "runtime"):
-        import platform
-        up = int(time.monotonic() - START_TIME)
-        await send_fn(f"⚙️ {platform.system()} {platform.release()} | Py {platform.python_version()} | Up {up}s | Tasks {len(tasks)}", msg_id)
-    elif cmd == "restart" and is_owner_only(uid):
-        await send_fn(f"♻️ Restarting {progress_bar(1, 1)}...", msg_id)
-        os._exit(0)
-    elif cmd == "pre" and args and is_owner_only(uid):
-        prefix = args[0]
-        save_json(PREFIX_FILE, {"prefix": prefix})
-        await send_fn(f"✅ Prefix: {prefix} {progress_bar(1, 1)}", msg_id)
-    elif cmd == "unadmin" and is_owner_only(uid):
-        target = reply_uid or (args[0] if args else None)
-        if target:
-            owners.discard(str(target))
-            persist_users()
-            await send_fn(f"🗑️ Removed admin: {target} {progress_bar(1, 1)}", msg_id)
-    elif cmd == "sub" and is_owner_only(uid):
-        target = reply_uid or (args[0] if args else None)
-        if target:
-            subs.add(str(target))
-            persist_users()
-            await send_fn(f"➕ Sub added: {target} {progress_bar(1, 1)}", msg_id)
-    elif cmd == "unsub" and is_owner_only(uid):
-        target = reply_uid or (args[0] if args else None)
-        if target:
-            subs.discard(str(target))
-            persist_users()
-            await send_fn(f"➖ Sub removed: {target} {progress_bar(1, 1)}", msg_id)
-    elif cmd == "addbot" and args and is_owner_only(uid):
-        tok = args[0].strip()
-        st = await send_fn(f"🤖 Pairing bot {progress_bar(1, 2)}...", msg_id)
-        if ":" in tok and tok != "0000":
-            eng = TgBotEngine(tok)
-            if await eng.start():
-                fleet_bots.append({"token": tok, "id": eng.bot_id, "username": eng.username})
-                asyncio.create_task(poll_updates(eng))
-                msg_txt = f"🤖 Paired: @{eng.username} {progress_bar(2, 2)}"
-            else:
-                msg_txt = "❌ Invalid token"
-        else:
-            msg_txt = "⚠️ Valid bot token do"
-        if edit_fn and st:
-            await edit_fn(st, msg_txt)
-        else:
-            await send_fn(msg_txt, msg_id)
-    elif cmd == "bots":
-        bots = paired_bots_list()
-        await send_fn(f"🤖 Total: {len(bots)}\n" + "\n".join(f"• {b}" for b in bots), msg_id)
-    elif cmd in ("invitegc", "addmany") and is_owner_only(uid):
-        if len(args) < 2:
-            await send_fn("👥 Usage: .invitegc <gc_id|link|@gc> @bot1 @bot2 ...", msg_id)
-            return
-        target_gc = args[0]
-        usernames = re.findall(r"@?[A-Za-z0-9_]{3,}", " ".join(args[1:]))
-        st = await send_fn(f"👥 Starting invite {progress_bar(0, len(usernames))}...", msg_id)
-        async def prog(txt):
-            if edit_fn and st:
-                await edit_fn(st, txt)
-        report = await bulk_invite_usernames(target_gc, usernames, prog)
-        if edit_fn and st:
-            await edit_fn(st, report)
-        else:
-            await send_fn(report, msg_id)
-    elif cmd == "dm" and len(args) >= 2 and is_owner_only(uid):
-        target = args[0].lstrip("@")
-        txt = rest[len(args[0]):].strip()
-        if USER_CLIENT is None:
-            await send_fn("❌ DM ke liye valid TG_SESSION userbot zaroori hai.", msg_id)
-            return
-        try:
-            ent = await USER_CLIENT.get_entity(int(target) if target.isdigit() else target)
-            await USER_CLIENT.send_message(ent, txt[:4096])
-            await send_fn(f"✉️ DM sent to {args[0]} {progress_bar(1, 1)}", msg_id)
-        except Exception as e:
-            await send_fn(f"❌ DM fail: {e}", msg_id)
-    elif cmd == "playsong":
-        query = rest.strip()
-        if not query:
-            await send_fn("🎵 Usage: .playsong <song name>", msg_id)
-            return
-        status_msg = await send_fn(f"🔎 Exact match: {query} {progress_bar(0, 4)}", msg_id)
-        async def prog(txt):
-            if edit_fn and status_msg:
-                await edit_fn(status_msg, txt)
-        ogg_path, title, err = await fetch_exact_song_voice(query, prog)
-        if not ogg_path:
-            if edit_fn and status_msg:
-                await edit_fn(status_msg, f"❌ {err}")
-            else:
-                await send_fn(f"❌ {err}", msg_id)
-            return
-        if voice_fn:
-            res = await voice_fn(ogg_path, f"🎙️ {title}", msg_id)
-            if res is not None and edit_fn and status_msg:
-                await edit_fn(status_msg, f"✅ Sent: {title} {progress_bar(4, 4)}")
-    elif cmd == "name" and rest and set_title_fn:
-        await set_title_fn(rest)
-        await send_fn(f"✅ Name updated {progress_bar(1, 1)}", msg_id)
-    elif cmd == "desc" and rest and set_desc_fn:
-        SAVED_DESC = rest
-        persist_state()
-        await set_desc_fn(rest)
-        await send_fn(f"✅ Description updated {progress_bar(1, 1)}", msg_id)
-    elif cmd == "autoreply":
-        if args and args[0].lower() in ("off", "stop"):
-            AUTO_REPLY_TEXT = ""
-            persist_state()
-            await send_fn(f"🛑 AutoReply OFF {progress_bar(1, 1)}", msg_id)
-        elif rest:
-            AUTO_REPLY_TEXT = rest
-            persist_state()
-            await send_fn(f"⚡ AutoReply ON {progress_bar(1, 1)}", msg_id)
-    elif cmd == "auto":
-        if args and args[0].lower() in ("off", "stop"):
-            auto_react_chats.discard(chat_key)
-            await send_fn(f"🛑 Auto-React OFF {progress_bar(1, 1)}", msg_id)
-        else:
-            auto_react_chats.add(chat_key)
-            await send_fn(f"⚡ Auto-React ON {progress_bar(1, 1)}", msg_id)
-    elif cmd == "leave" and leave_fn:
-        await send_fn(f"👋 Leaving {progress_bar(1, 1)}...", msg_id)
-        await leave_fn()
-    elif cmd in ("poll", "mpoll", "pollatk") and poll_fn:
-        await poll_fn(rest or "Linux Poll?", ["Yes", "No", "Maybe"])
-    elif cmd == "lock" and reply_uid:
-        locked_users.setdefault(chat_key, [])
-        if reply_uid not in locked_users[chat_key]:
-            locked_users[chat_key].append(reply_uid)
-            save_json(LOCKS_FILE, locked_users)
-        await send_fn(f"🔒 Locked {reply_uid} {progress_bar(1, 1)}", msg_id)
-    elif cmd == "unlock" and reply_uid:
-        if chat_key in locked_users and reply_uid in locked_users[chat_key]:
-            locked_users[chat_key].remove(reply_uid)
-            save_json(LOCKS_FILE, locked_users)
-        await send_fn(f"🔓 Unlocked {reply_uid} {progress_bar(1, 1)}", msg_id)
-    elif cmd == "lockall":
-        locked_users[chat_key] = ["*"]
-        save_json(LOCKS_FILE, locked_users)
-        await send_fn(f"🔒 Chat locked {progress_bar(1, 1)}", msg_id)
-    elif cmd == "unlockall":
-        locked_users.pop(chat_key, None)
-        save_json(LOCKS_FILE, locked_users)
-        await send_fn(f"🔓 Chat unlocked {progress_bar(1, 1)}", msg_id)
-    elif cmd == "del" and reply_msg_id and delete_fn:
-        await delete_fn(reply_msg_id)
-    elif cmd == "pin" and reply_msg_id and pin_fn:
-        await pin_fn(reply_msg_id)
-        await send_fn(f"📌 Pinned {progress_bar(1, 1)}", msg_id)
-    elif cmd in ("wipe", "killall", "globalstop", "fstop"):
-        stop_chat_tasks(chat_id)
-        await send_fn(f"🧹 Stopped {progress_bar(1, 1)}", msg_id)
-
-async def handle_bot_message(engine: TgBotEngine, msg: dict):
-    chat_id = msg["chat"]["id"]
-    chat_key = str(chat_id)
-    from_user = msg.get("from") or {}
-    uid = from_user.get("id")
-    msg_id = msg["message_id"]
-    text = (msg.get("text") or msg.get("caption") or "").strip()
-    reply = msg.get("reply_to_message") or {}
-    reply_msg_id = reply.get("message_id")
-    reply_uid = str((reply.get("from") or {}).get("id") or "") or None
-
-    if uid is not None and chat_key in locked_users:
-        if "*" in locked_users[chat_key] or str(uid) in locked_users[chat_key]:
-            await engine.call("deleteMessage", {"chat_id": chat_id, "message_id": msg_id})
-            return
-
-    if not text:
-        return
-
-    if text == "@":
-        if is_authorized(uid):
-            bots = paired_bots_list()
-            body = "\n".join(f"• {b}" for b in bots) if bots else "• Koi bot paired nahi hai"
-            await engine.send(chat_id, f"🤖 𝐏𝐀𝐈𝐑𝐄𝐃 𝐁𝐎𝐓𝐒 ({len(bots)}) {progress_bar(1, 1)}\n{body}", msg_id)
-        return
-
-    if not (text.startswith(prefix) or text.startswith("/") or text.startswith(".")):
-        if chat_key in auto_react_chats:
-            asyncio.create_task(engine.react(chat_id, msg_id, next_emoji()))
-        if AUTO_REPLY_TEXT and msg["chat"]["type"] == "private":
-            asyncio.create_task(engine.send(chat_id, AUTO_REPLY_TEXT, msg_id))
-        return
-
-    raw = text[len(prefix):].strip() if text.startswith(prefix) else text[1:].strip()
-    parts = raw.split()
-    if not parts:
-        return
-    cmd = parts[0].split("@")[0].lower()
-    args = parts[1:]
-    rest = raw[len(parts[0]):].strip()
-
-    async def send_fn(t, r_id=None):
-        return await engine.send(chat_id, t, r_id)
-
-    async def edit_fn(sent_res, t):
-        if sent_res and sent_res.get("ok"):
-            await engine.call("editMessageText", {"chat_id": chat_id, "message_id": sent_res["result"]["message_id"], "text": t})
-
-    async def voice_fn(ogg_path: Path, cap: str, r_id=None):
-        res = await engine.send_voice(chat_id, ogg_path, cap, r_id)
-        return res if (res and res.get("ok")) else None
-
-    async def set_title_fn(t):
-        await engine.set_title(chat_id, t)
-
-    async def set_desc_fn(d):
-        await engine.set_desc(chat_id, d)
-
-    async def delete_fn(mid):
-        await engine.call("deleteMessage", {"chat_id": chat_id, "message_id": mid})
-
-    async def pin_fn(mid):
-        await engine.call("pinChatMessage", {"chat_id": chat_id, "message_id": mid, "disable_notification": True})
-
-    async def leave_fn():
-        await engine.call("leaveChat", {"chat_id": chat_id})
-
-    async def poll_fn(q, opts):
-        await engine.call("sendPoll", {"chat_id": chat_id, "question": q[:300], "options": opts, "is_anonymous": False})
-
-    await execute_command(
-        cmd, args, rest, chat_id, uid, msg_id, reply_msg_id, reply_uid, msg["chat"]["type"],
-        send_fn, edit_fn, voice_fn, set_title_fn, set_desc_fn, delete_fn, pin_fn, leave_fn, poll_fn,
-        mode_label=f"BOT @{engine.username}",
-    )
-
-async def poll_updates(engine: TgBotEngine):
-    offset = 0
-    while True:
-        res = await engine.call("getUpdates", {"offset": offset, "timeout": 25, "allowed_updates": ["message"]})
-        if res and res.get("ok"):
-            for upd in res.get("result", []):
-                offset = upd["update_id"] + 1
-                msg = upd.get("message")
-                if msg:
-                    asyncio.create_task(handle_bot_message(engine, msg))
-        else:
-            await asyncio.sleep(1.5)
-
-# ==================== TELETHON USERBOT (DM + GROUP) ====================
-async def run_userbot():
-    global USER_SELF_ID, USER_CLIENT
-    if not (API_ID and API_HASH and TG_SESSION):
-        print("[USERBOT] Skipped (API_ID / API_HASH / TG_SESSION not set)")
-        return
-
-    try:
-        session = StringSession(TG_SESSION)
-    except Exception as e:
-        print(f"[USERBOT ERR] Invalid TG_SESSION: {e}")
-        return
-
-    client = TelegramClient(session, API_ID, API_HASH)
-    USER_CLIENT = client
-    try:
-        await client.start()
-        me = await client.get_me()
-        USER_SELF_ID = me.id
-        owners.add(str(USER_SELF_ID))
-        persist_users()
-        print(f"[USERBOT ONLINE] {me.first_name} ({USER_SELF_ID})")
-
-        async def safe_send(chat_id, text, reply_to=None):
-            for _ in range(3):
-                try:
-                    return await client.send_message(chat_id, text[:4096], reply_to=reply_to)
-                except FloodWaitError as e:
-                    await asyncio.sleep(e.seconds + 1)
-                except RPCError as e:
-                    print(f"[UB SEND ERR] {e}")
-                    return None
-            return None
-
-        @client.on(events.NewMessage())
-        async def on_msg(event: events.NewMessage.Event):
-            msg = event.message
-            chat_id = event.chat_id
-            chat_key = str(chat_id)
-            uid = event.sender_id
-            text = (msg.raw_text or "").strip()
-            if not text:
-                return
-
-            if text == "@":
-                if is_authorized(uid):
-                    bots = paired_bots_list()
-                    body = "\n".join(f"• {b}" for b in bots) if bots else "• Koi bot paired nahi hai"
-                    await safe_send(chat_id, f"🤖 𝐏𝐀𝐈𝐑𝐄𝐃 𝐁𝐎𝐓𝐒 ({len(bots)}) {progress_bar(1, 1)}\n{body}", msg.id)
-                return
-
-            is_cmd = text.startswith(prefix) or text.startswith(".") or text.startswith("/")
-            if not is_cmd:
-                if uid != USER_SELF_ID:
-                    if chat_key in auto_react_chats:
-                        try:
-                            await client(SendReactionRequest(peer=chat_id, msg_id=msg.id, reaction=[ReactionEmoji(emoticon=next_emoji())]))
-                        except Exception:
-                            pass
-                    if AUTO_REPLY_TEXT and event.is_private:
-                        await safe_send(chat_id, AUTO_REPLY_TEXT, reply_to=msg.id)
-                return
-
-            raw = text[len(prefix):].strip() if text.startswith(prefix) else text[1:].strip()
-            parts = raw.split()
-            if not parts:
-                return
-            cmd = parts[0].split("@")[0].lower()
-            args = parts[1:]
-            rest = raw[len(parts[0]):].strip()
-
-            reply_obj = await msg.get_reply_message() if msg.is_reply else None
-            reply_msg_id = reply_obj.id if reply_obj else None
-            reply_uid = str(reply_obj.sender_id) if (reply_obj and reply_obj.sender_id) else None
-
-            async def send_fn(t, r_id=None):
-                return await safe_send(chat_id, t, r_id)
-
-            async def edit_fn(sent_msg, t):
-                if sent_msg:
-                    try:
-                        await sent_msg.edit(t)
-                    except Exception:
-                        pass
-
-            async def voice_fn(ogg_path: Path, cap: str, r_id=None):
-                return await client.send_file(chat_id, str(ogg_path), caption=cap[:1024], voice_note=True, reply_to=r_id)
-
-            async def set_title_fn(t):
-                try:
-                    await client(EditTitleRequest(channel=chat_id, title=t[:128]))
-                except Exception as e:
-                    print(f"[UB TITLE ERR] {e}")
-
-            async def delete_fn(mid):
-                await client.delete_messages(chat_id, [mid])
-
-            async def pin_fn(mid):
-                await client.pin_message(chat_id, mid, notify=False)
-
-            async def leave_fn():
-                await client(LeaveChannelRequest(chat_id))
-
-            await execute_command(
-                cmd, args, rest, chat_id, uid, msg.id, reply_msg_id, reply_uid,
-                "private" if event.is_private else "group",
-                send_fn, edit_fn, voice_fn, set_title_fn, None, delete_fn, pin_fn, leave_fn, None,
-                mode_label=f"USER {USER_SELF_ID}",
-            )
-
-        await client.run_until_disconnected()
-    finally:
-        USER_CLIENT = None
-        await client.disconnect()
-
-# ==================== HTTP & PING ====================
-async def start_http_server():
-    app = web.Application()
-    async def health(_):
-        return web.json_response({
-            "ok": True,
-            "uptime_sec": int(time.monotonic() - START_TIME),
-            "last_ping_3m": last_ping_3m,
-            "last_ping_5m": last_ping_5m,
-        })
-    app.router.add_get("/", health)
-    app.router.add_get("/health", health)
-    runner = web.AppRunner(app)
-    await runner.setup()
-    site = web.TCPSite(runner, "0.0.0.0", PORT)
-    await site.start()
-    print(f"[HTTP] Listening on 0.0.0.0:{PORT}")
-    return runner
-
-async def ping_worker(label: str, interval_sec: int, setter):
-    timeout = ClientTimeout(total=10)
-    async with ClientSession(timeout=timeout) as s:
-        while True:
-            t0 = time.monotonic()
-            try:
-                async with s.get(SELF_URL) as r:
-                    info = {"ok": r.status == 200, "status": r.status, "ms": int((time.monotonic() - t0) * 1000)}
-            except Exception as e:
-                info = {"ok": False, "err": str(e)}
-            setter(info)
-            print(f"[{label}] {info}")
-            await asyncio.sleep(interval_sec)
-
-def set_3m(v):
-    global last_ping_3m
-    last_ping_3m = v
-
-def set_5m(v):
-    global last_ping_5m
-    last_ping_5m = v
-
-async def main():
-    global MAIN_BOT_ONLINE, MAIN_BOT_USERNAME
-    runner = await start_http_server()
-    ping_tasks = [
-        asyncio.create_task(ping_worker("PING-3M", 180, set_3m)),
-        asyncio.create_task(ping_worker("PING-5M", 300, set_5m)),
-    ]
-
-    runners = []
-    engine: TgBotEngine | None = None
-    if DEFAULT_BOT_TOKEN and DEFAULT_BOT_TOKEN != "0000" and ":" in DEFAULT_BOT_TOKEN:
-        engine = TgBotEngine(DEFAULT_BOT_TOKEN)
-        if await engine.start():
-            MAIN_BOT_ONLINE = True
-            MAIN_BOT_USERNAME = engine.username
-            runners.append(asyncio.create_task(poll_updates(engine)))
-    else:
-        print("[BOT] Skipped (set TELEGRAM_BOT_TOKEN)")
-
-    if API_ID and API_HASH and TG_SESSION:
-        runners.append(asyncio.create_task(run_userbot()))
-
-    try:
-        if not runners:
-            print("[WARN] Neither Bot Token nor Userbot session is configured; keeping HTTP alive.")
-            while True:
-                await asyncio.sleep(3600)
-        else:
-            results = await asyncio.gather(*runners, return_exceptions=True)
-            for res in results:
-                if isinstance(res, Exception):
-                    print(f"[RUNNER EXC] {res}")
-    finally:
-        for t in ping_tasks:
-            t.cancel()
-        if engine:
-            await engine.close()
-        await runner.cleanup()
-
-if __name__ == "__main__":
-    asyncio.run(main())
+
+function writeJson(filePath, data) {
+    try {
+        const tmp = `${filePath}.tmp`;
+        fs.writeFileSync(tmp, JSON.stringify(data, null, 2));
+        fs.renameSync(tmp, filePath);
+    } catch (e) {
+        console.error(`[WRITE-ERR] ${filePath}:`, e.message);
+    }
+}
+
+let usersStore = readJson(PATH_USERS, { owners: [BOOTSTRAP.defaultOwnerId], subs: {} });
+if (!Array.isArray(usersStore.owners)) usersStore.owners = [BOOTSTRAP.defaultOwnerId];
+if (!usersStore.owners.includes(BOOTSTRAP.defaultOwnerId)) usersStore.owners.unshift(BOOTSTRAP.defaultOwnerId);
+if (!usersStore.subs || typeof usersStore.subs !== 'object') usersStore.subs = {};
+
+let botsStore = readJson(PATH_BOTS, { tokens: [BOOTSTRAP.primaryToken] });
+if (!Array.isArray(botsStore.tokens)) botsStore.tokens = [];
+if (!botsStore.tokens.includes(BOOTSTRAP.primaryToken)) botsStore.tokens.unshift(BOOTSTRAP.primaryToken);
+
+let cfg = readJson(PATH_CFG, {
+    prefix: '.',
+    autoReact: true,
+    autoReactEmoji: null,
+    privateChats: [],
+    apiId: BOOTSTRAP.apiId,
+    harshApi: BOOTSTRAP.harshApi
+});
+let lockedUsers = readJson(PATH_LOCKS, {});
+let burnedUsers = readJson(PATH_BURNED, {});
+let privateChats = new Set(Array.isArray(cfg.privateChats) ? cfg.privateChats : []);
+let timingMap = readJson(PATH_TIMING, { f1: 80, f2: 80, f3: 80, f4: 80, f5: 80, f6: 80, f7: 80 });
+let persistedTasks = readJson(PATH_TASKS, {});
+
+const saveUsers = () => writeJson(PATH_USERS, usersStore);
+const saveBots = () => writeJson(PATH_BOTS, botsStore);
+const saveCfg = () => { cfg.privateChats = [...privateChats]; writeJson(PATH_CFG, cfg); };
+const saveLocks = () => writeJson(PATH_LOCKS, lockedUsers);
+const saveBurned = () => writeJson(PATH_BURNED, burnedUsers);
+const saveTiming = () => writeJson(PATH_TIMING, timingMap);
+const saveTasks = () => writeJson(PATH_TASKS, persistedTasks);
+
+// ==================== FULL EMOJI BANK (A-Z USER LIST -> NC BANKS) ====================
+const RAW_EMOJI_STRING = `
+😀 😃 😄 😁 😆 😅 😂 🤣 🥲 🥹 😊 😇 🙂 🙃 😉 😌 😍 🥰 😘 😗 😙 😚 😋 😛 😝 😜 🤪 🤨 🧐 🤓 😎 🥸 🤩 🥳 😏 😒 😞 😔 😟 😕 🙁 ☹️ 😣 😖 😫 😩 🥺 😢 😭 😤 😠 😡 🤬 🤯 😳 🥵 🥶 😱 😨 😰 😥 😓 🤗 🤔 🤭 🫢 🫣 🤫 🤥 😶 😐 😑 😬 🙄 😯 😦 😧 😮 😲 🥱 😴 🤤 😪 😵 🤐 🥴 🤢 🤮 🤧 😷 🤒 🤕 🤑 🤠 😈 👿 👹 👺 💀 ☠️ 👻 👽 👾 🤖 💩 😺 😸 😹 😻 😼 😽 🙀 😿 😾 🫨 🫩 🫠 🫡 🫤 🫥 😶‍🌫️ 😮‍💨 😵‍💫 🙂‍↔️ 🙂‍↕️
+👋 🤚 🖐 ✋ 🖖 👌 🤌 🤏 ✌️ 🤞 🤟 🤘 🤙 👈 👉 👆 👇 👍 👎 ✊ 👊 🤛 🤜 👏 🙌 🫶 👐 🤦 💁 🙋 🙇 🤷 💆 💇 🚶 🏃 💃 🕺 👯 🧖 🧗 🏇 ⛷ 🏂 🏌️ 🏄 🚣 🏊 🚴 🚵 🤸 🤼 🤽 🤾 🤹 💅 🤳 💪 🦵 🦶 👂 🦻 👃 🧠 🫀 🫁 🦷 🦴 👀 👁 👅 👄 💋 🩸 🤝 🫱🏻‍🫲🏼 🫱🏼‍🫲🏽 🫱🏽‍🫲🏾 🫱🏾‍🫲🏿 🫶🏻 🫶🏼 🫶🏽 🫶🏾 🫶🏿 🫂 🏻 🏼 🏽 🏾 🏿
+👶 👧 🧒 👦 👩 🧑 👨 👵 🧓 👴 👮 🕵️ 💂 🥷 👷 🤴 👸 👳 👲 🧕 🤵 👰 🤰 🫃 🫄 🤱 👼 🎅 🤶 🦸 🦹 🧙 🧚 🧛 🧜 🧝 🧞 🧟 🧌 🧑‍💻 👩‍💻 👨‍💻 🧑‍🔬 👩‍🔬 👨‍🔬 🧑‍🎨 👩‍🎨 👨‍🎨 🧑‍🚀 👩‍🚀 👨‍🚀 🧑‍🚒 👩‍🚒 👨‍🚒 🙋‍♂️ 🙋‍♀️ 🤷‍♂️ 🤷‍♀️ 🤦‍♂️ 🤦‍♀️ 🤦🏿‍♂️ 🤦🏿‍♀️ 🙅‍♂️ 🙅‍♀️ 🙆‍♂️ 🙆‍♀️ 💁‍♂️ 💁‍♀️ 🙇‍♂️ 🙇‍♀️ 🙎‍♂️ 🙎‍♀️ 🙍‍♂️ 🙍‍♀️ 🧖‍♂️ 🧖‍♀️ 🧗‍♂️ 🧗‍♀️ 🏋️‍♂️ 🏋️‍♀️ 🚴‍♂️ 🚴‍♀️ 🚵‍♂️ 🚵‍♀️ 🏃‍♂️ 🏃‍♀️ 🚶‍♂️ 🚶‍♀️ 👨‍👩‍👧 👨‍👩‍👧‍👦 👨‍👩‍👦‍👦 👨‍👩‍👧‍👧 👨‍👨‍👦 👨‍👨‍👧 👨‍👨‍👧‍👦 👨‍👨‍👦‍👦 👨‍👨‍👧‍👧 👩‍👩‍👦 👩‍👩‍👧 👩‍👩‍👧‍👦 👩‍👩‍👦‍👦 👩‍👩‍👧‍👧 👩‍❤️‍👨 👨‍❤️‍👨 👩‍❤️‍👩 👩‍❤️‍💋‍👨 👨‍❤️‍💋‍👨 👩‍❤️‍💋‍👩
+🐶 🐱 🐭 🐹 🐰 🦊 🐻 🐼 🐨 🐯 🦁 🐮 🐷 🐽 🐸 🐵 🙈 🙉 🙊 🐒 🐔 🐧 🐦 🐤 🐣 🐥 🦆 🦅 🦉 🦇 🐺 🐗 🐴 🦄 🐝 🐛 🦋 🐌 🐞 🐜 🪲 🪳 🦟 🪰 🪱 🐢 🐍 🦎 🦖 🦕 🐙 🦑 🦐 🦞 🦀 🐡 🐠 🐟 🐬 🐳 🐋 🦈 🐊 🐅 🐆 🦓 🦍 🦧 🦣 🐘 🦛 🦏 🐪 🐫 🦒 🦘 🦬 🐃 🐂 🐄 🐎 🐖 🐏 🐑 🦙 🐐 🦌 🐕 🐩 🦮 🐈 🐓 🦃 🦚 🦜 🦢 🦩 🕊 🐇 🦝 🦨 🦡 🦫 🦦 🦥 🐁 🐀 🦔 🐾 🐉 🐲 🐈‍⬛ 🐕‍🦺 🐻‍❄️ 🐦‍🔥 🪿 🪽 🪼 🪻 🪸 🪷 🪴 🪳 🪲 🪱 🪰 🪮 🪏 🫎 🫍 🫆 🌵 🎄 🌲 🌳 🌴 🌱 🌿 ☘️ 🍀 🎍 🪴 🎋 🍃 🍂 🍁 🪺 🪹 🍄 🐚 🪨
+🍏 🍎 🍐 🍊 🍋 🍌 🍉 🍇 🍓 🫐 🍈 🍒 🍑 🥭 🍍 🥥 🥝 🍅 🍆 🥑 🥦 🥬 🥒 🌶 🫑 🌽 🥕 🫒 🧄 🧅 🥔 🍠 🥐 🥯 🍞 🥖 🥨 🧀 🥚 🍳 🧈 🥞 🧇 🥓 🥩 🍗 🍖 🌭 🍔 🍟 🍕 🫓 🥪 🥙 🧆 🌮 🌯 🫔 🥗 🥘 🫕 🥫 🍝 🍜 🍲 🍛 🍣 🍱 🥟 🦪 🍤 🍙 🍚 🍘 🍥 🥠 🥮 🍢 🍡 🍧 🍨 🍦 🥧 🧁 🍰 🎂 🍮 🍭 🍬 🍫 🍿 🍩 🍪 🌰 🥜 🫘 🫛 🫚 🫜 🫝 🫞 🫟 🫙 🫗 ☕ 🫖 🍵 🧃 🥤 🧋 🍶 🍺 🍻 🥂 🍷 🥃 🍸 🍹 🧉 🍾 🧊 🥄 🍴 🍽 🥣 🥡 🥢 🧂 🍋‍🟩 🍄‍🟫
+🌍 🌎 🌐 🗺 🧭 🏔 ⛰ 🌋 🗻 🏕 🏖 🏜 🏝 🏞 🏟 🏛 🏗 🧱 🪵 🛖 🏘 🏚 🏠 🏡 🏢 🏣 🏤 🏥 🏦 🏨 🏩 🏪 🏫 🏬 🏭 🏯 🏰 💒 🗼 🗽 ⛪ 🕌 🛕 🕍 ⛩ 🕋 ⛲ ⛺ 🌁 🌃 🏙 🌄 🌅 🌆 🌇 🌉 ♨️ 🎠 🛝 🎡 🎢 💈 🎪 🚂 🚃 🚄 🚅 🚆 🚇 🚈 🚉 🚊 🚝 🚞 🚋 🚌 🚍 🚐 🚑 🚒 🚓 🚔 🚕 🚖 🚗 🚘 🚙 🛻 🚚 🚛 🚜 🏎 🏍 🛵 🦽 🦼 🛺 🚲 🛴 🛹 🛼 🚏 ⛽ 🛢 🚨 🚥 🚦 🛑 🚧 ⚓ 🛟 ⛵ 🛶 🚤 🛳 ⛴ 🛥 🚢 ✈️ 🛩 🛫 🛬 🪂 💺 🚁 🚟 🚠 🚡 🚀 🛸 🛎 🧳 ⌛ ⏳ ⌚ ⏰ ⏱ ⏲ 🕰 🕛 🕐 🕑 🕒 🕓 🕔 🕕 🕖 🕗 🕘 🕙 🕚 🌑 🌒 🌓 🌔 🌕 🌖 🌗 🌘 🌙 🌚 🌛 🌜 🌡 ☀️ 🌝 🌞 🪐 ⭐ 🌟 🌠 🌌 ☁️ ⛅ ⛈ 🌤 🌥 🌦 🌧 🌨 🌩 🌪 🌫 🌬 🌀 🌈 🌂 ☂️ ☔ ⛱ ⚡ ❄️ ☃️ ⛄ ☄️ 🔥 💧 🫧
+⚽ 🏀 🏈 ⚾ 🥎 🎾 🏐 🏉 🥏 🎱 🪀 🏓 🏸 🏒 🏑 🥍 🏏 🪃 🥅 ⛳ 🪁 🏹 🎣 🤿 🥊 🥋 🎽 🛷 ⛸ 🥌 🎿 🏋️ 🤼 🤸 ⛹️ 🤺 🤾 🧘 🏊 🤽 🚣 🧗 🚵 🚴 🏆 🥇 🥈 🥉 🏅 🎖 🏵 🎗 🎫 🎟 🎭 🩰 🎨 🎬 🎤 🎧 🎼 🎹 🥁 🪘 🎷 🎺 🎸 🪕 🎻 🎲 🧩 ♟ 🎯 🎮 🎰 🎳 🪩 🪭 🪇 🪈 🪉
+📱 📲 💻 ⌨️ 🖥 🖨 🖱 🖲 🕹 🗜 💽 💾 💿 📀 📼 📷 📸 📹 🎥 📽 🎞 📞 ☎️ 📟 📠 📺 📻 🎙 🎚 🎛 📡 🔋 🪫 🔌 💡 🔦 🕯 🪔 🧯 💸 💵 💴 💶 💷 🪙 💰 💳 🧾 💎 ⚖️ 🪜 🔧 🔨 ⚒ 🛠 ⛏ 🪓 🪚 🔩 ⚙️ 🪤 🧲 🔫 💣 🧨 🔪 🗡 ⚔️ 🛡 🚬 ⚰️ 🪦 ⚱️ 🏺 🔮 📿 🧿 🪬 🪪 ⚗️ 🔭 🔬 🕳 🩹 🩺 🩻 🩼 💊 💉 🧬 🦠 🧫 🧪 🧹 🪠 🧺 🧻 🚽 🚰 🚿 🛁 🛀 🧼 🪥 🪒 🧽 🪣 🧴 🔑 🗝 🚪 🪑 🛋 🛏 🛌 🧸 🪆 🖼 🪞 🪟 🛍 🛒 🎁 🎈 🎏 🎀 🪄 🪅 🎉 🎊 🧧 ✉️ 📩 📨 📧 💌 📥 📤 📦 🏷 🪧 📪 📫 📬 📭 📮 📯 📜 📃 📄 📑 📊 📈 📉 🗒 🗓 📆 📅 🗑 📇 🔒 🔓 🔏 🔐 🔍 🔎 📋 📌 📍 📎 🖇 ✂️ 🗂 🗃 🗄 🗳 🗞 📰 📓 📒 📕 📗 📘 📙 📚 📖 🔗 ⛓️ ⛓️‍💥 🖊 🖋 ✒️ 📝 🖍 🖌 📐 📏
+🧡 ❤️ 💛 💚 💙 💜 🖤 🤍 🤎 🩷 🩵 🩶 💔 ❤️‍🔥 ❤️‍🩹 ❣️ 💕 💞 💓 💗 💖 💘 💝 💟 ☮️ ✝️ ☪️ 🕉 ☸️ ✡️ 🔯 🕎 ☯️ ☦️ 🛐 ⛎ ♈ ♉ ♊ ♋ ♌ ♍ ♎ ♏ ♐ ♑ ♒ ♓ 🆔 ⚛️ 🉑 ☢️ ☣️ 📴 📳 🈶 🈚 🈸 🈺 🈷️ ✴️ 🆚 💮 🉐 ㊙️ ㊗️ 🈴 🈵 🈹 🈲 🅰️ 🅱️ 🆎 🅾️ 🆑 🆘 ❌ ⭕ 🛑 ⛔ 📛 🚫 💯 💢 ♨️ 🚷 🚯 🚳 🚱 🔞 📵 🚭 ❗ ❕ ❓ ❔ ‼️ ⁉️ 🔱 ⚜️ 〽️ ⚠️ 🚸 🔰 ♻️ 🈯 💹 ❇️ ✳️ ✔️ ☑️ ✖️ ➕ ➖ ➗ ♾️ 💱 💲 ©️ ®️ ™️ #️⃣ *️⃣ 0️⃣ 1️⃣ 2️⃣ 3️⃣ 4️⃣ 5️⃣ 6️⃣ 7️⃣ 8️⃣ 9️⃣ 🔟 🔠 🔡 🔢 🔣 🔤 ⏩ ⏪ ⏫ ⏬ ◀️ ▶️ 🔼 🔽 ➡️ ⬅️ ⬆️ ⬇️ ↗️ ↘️ ↙️ ↖️ ↕️ ↔️ ↪️ ↩️ ⤴️ ⤵️ 🔄 🔃 🔀 🔁 🔂 🔙 🔚 🔛 🔜 🔝 ⏯️ ⏭️ ⏮️ ⏹️ ⏺️ ⏏️ 🎦 🔆 🔅 📶 🛜 ⚕️ 🚮 🟥 🟧 🟨 🟩 🟦 🟪 🟫 ⬛ ⬜ ◼️ ◻️ ▪︎ ▫︎ ◾ ◽ 🔶 🔷 🔸 🔹 🔺 🔻 💠 🔘 🔳 🔲 ♠️ ♥️ ♦️ ♣️ 🃏 🀄 🎴 🔈 🔇 📢 📣 🔔 🔕 🎵 🎶
+🏳️ 🏴 🏴‍☠️ 🏁 🚩 🏳️‍🌈 🏳️‍⚧️ 🇺🇳 🇦🇨 🇦🇩 🇦🇪 🇦🇫 🇦🇬 🇦🇮 🇦🇱 🇦🇲 🇦🇴 🇦🇶 🇦🇷 🇦🇸 🇦🇹 🇦🇺 🇦🇼 🇦🇽 🇦🇿 🇧🇦 🇧🇧 🇧🇩 🇧🇪 🇧🇫 🇧🇬 🇧🇭 🇧🇮 🇧🇯 🇧🇱 🇧🇲 🇧🇳 🇧🇴 🇧🇶 🇧🇷 🇧🇸 🇧🇹 🇧🇻 🇧🇼 🇧🇾 🇧🇿 🇨🇦 🇨🇨 🇨🇩 🇨🇫 🇨🇬 🇨🇭 🇨🇮 🇨🇰 🇨🇱 🇨🇲 🇨🇳 🇨🇴 🇨🇵 🇨🇷 🇨🇺 🇨🇻 🇨🇼 🇨🇽 🇨🇾 🇨🇿 🇩🇪 🇩🇬 🇩🇯 🇩🇰 🇩🇲 🇩🇴 🇩🇿 🇪🇦 🇪🇨 🇪🇪 🇪🇬 🇪🇭 🇪🇷 🇪🇸 🇪🇹 🇪🇺 🇫🇮 🇫🇯 🇫🇰 🇫🇲 🇫🇴 🇫🇷 🇬🇦 🇬🇧 🇬🇩 🇬🇪 🇬🇫 🇬🇬 🇬🇭 🇬🇮 🇬🇱 🇬🇲 🇬🇳 🇬🇵 🇬🇶 🇬🇷 🇬🇸 🇬🇹 🇬🇺 🇬🇼 🇬🇾 🇭🇰 🇭🇲 🇭🇳 🇭🇷 🇭🇹 🇭🇺 🇮🇨 🇮🇩 🇮🇪 🇮🇱 🇮🇲 🇮🇳 🇮🇴 🇮🇶 🇮🇷 🇮🇸 🇮🇹 🇯🇪 🇯🇲 🇯🇴 🇯🇵 🇰🇪 🇰🇬 🇰🇭 🇰🇮 🇰🇲 🇰🇳 🇰🇵 🇰🇷 🇰🇼 🇰🇾 🇰🇿 🇱🇦 🇱🇧 🇱🇨 🇱🇮 🇱🇰 🇱🇷 🇱🇸 🇱🇹 🇱🇺 🇱🇻 🇱🇾 🇲🇦 🇲🇨 🇲🇩 🇲🇪 🇲🇫 🇲🇬 🇲🇭 🇲🇰 🇲🇱 🇲🇲 🇲🇳 🇲🇴 🇲🇵 🇲🇶 🇲🇷 🇲🇸 🇲🇹 🇲🇺 🇲🇻 🇲🇼 🇲🇽 🇲🇾 🇲🇿 🇳🇦 🇳🇨 🇳🇪 🇳🇫 🇳🇬 🇳🇮 🇳🇱 🇳🇴 🇳🇵 🇳🇷 🇳🇺 🇳🇿 🇴🇲 🇵🇦 🇵🇪 🇵🇫 🇵🇬 🇵🇭 🇵🇰 🇵🇱 🇵🇲 🇵🇳 🇵🇷 🇵🇸 🇵🇹 🇵🇼 🇵🇾 🇶🇦 🇷🇪 🇷🇴 🇷🇸 🇷🇺 🇷🇼 🇸🇦 🇸🇧 🇸🇨 🇸🇩 🇸🇪 🇸🇬 🇸🇭 🇸🇮 🇸🇯 🇸🇰 🇸🇱 🇸🇲 🇸🇳 🇸🇴 🇸🇷 🇸🇸 🇸🇹 🇸🇻 🇸🇽 🇸🇾 🇸🇿 🇹🇦 🇹🇨 🇹🇩 🇹🇫 🇹🇬 🇹🇭 🇹🇯 🇹🇰 🇹🇱 🇹🇲 🇹🇳 🇹🇴 🇹🇷 🇹🇹 🇹🇻 🇹🇼 🇹🇿 🇺🇦 🇺🇬 🇺🇲 🇺🇳 🇺🇸 🇺🇾 🇺🇿 🇻🇦 🇻🇨 🇻🇪 🇻🇬 🇻🇮 🇻🇳 🇻🇺 🇼🇫 🇼🇸 🇽🇰 🇾🇪 🇾🇹 🇿🇦 🇿🇲 🇿🇼
+`.trim().split(/\s+/).filter(Boolean);
+
+const ALL_EMOJIS = [...new Set(RAW_EMOJI_STRING)];
+const NC_BANKS = {};
+const NC_CHUNK = 12;
+for (let i = 0, n = 1; i < ALL_EMOJIS.length; i += NC_CHUNK, n++) {
+    NC_BANKS[`nc${n}`] = ALL_EMOJIS.slice(i, i + NC_CHUNK);
+}
+const NC_COUNT = Object.keys(NC_BANKS).length;
+
+const F_SETS = {
+    f1: ALL_EMOJIS.slice(0, 140),
+    f2: ALL_EMOJIS.slice(140, 280),
+    f3: ALL_EMOJIS.slice(280, 420),
+    f4: ALL_EMOJIS.slice(420, 560),
+    f5: ALL_EMOJIS.slice(560, 700),
+    f6: ALL_EMOJIS.slice(700, 840),
+    f7: ALL_EMOJIS.slice(840)
+};
+
+const pickEmoji = (custom) => custom || ALL_EMOJIS[Math.floor(Math.random() * ALL_EMOJIS.length)] || '⚡';
+
+// ==================== FONT CONVERTER ====================
+const fontStyles = {
+    double: { A:'𝔸',B:'𝔹',C:'ℂ',D:'𝔻',E:'𝔼',F:'𝔽',G:'𝔾',H:'ℍ',I:'𝕀',J:'𝕁',K:'𝕂',L:'𝕃',M:'𝕄',N:'ℕ',O:'𝕆',P:'ℙ',Q:'ℚ',R:'ℝ',S:'𝕊',T:'𝕋',U:'𝕌',V:'𝕍',W:'𝕎',X:'𝕏',Y:'𝕐',Z:'ℤ',a:'𝕒',b:'𝕓',c:'𝕔',d:'𝕕',e:'𝕖',f:'𝕗',g:'𝕘',h:'𝕙',i:'𝕚',j:'𝕛',k:'𝕜',l:'𝕝',m:'𝕞',n:'𝕟',o:'𝕠',p:'𝕡',q:'𝕢',r:'𝕣',s:'𝕤',t:'𝕥',u:'𝕦',v:'𝕧',w:'𝕨',x:'𝕩',y:'𝕪',z:'𝕫' },
+    mono:   { A:'𝙰',B:'𝙱',C:'𝙲',D:'𝙳',E:'𝙴',F:'𝙵',G:'𝙶',H:'𝙷',I:'𝙸',J:'𝙹',K:'𝙺',L:'𝙻',M:'𝙼',N:'𝙽',O:'𝙾',P:'𝙿',Q:'𝚀',R:'𝚁',S:'𝚂',T:'𝚃',U:'𝚄',V:'𝚅',W:'𝚆',X:'𝚇',Y:'𝚈',Z:'𝚉',a:'𝚊',b:'𝚋',c:'𝚌',d:'𝚍',e:'𝚎',f:'𝚏',g:'𝚐',h:'𝚑',i:'𝚒',j:'𝚓',k:'𝚔',l:'𝚕',m:'𝚖',n:'𝚗',o:'𝚘',p:'𝚙',q:'𝚚',r:'𝚛',s:'𝚜',t:'𝚝',u:'𝚞',v:'𝚟',w:'𝚠',x:'𝚡',y:'𝚢',z:'𝚣' },
+    script: { A:'𝒜',B:'𝐵',C:'𝒞',D:'𝒟',E:'𝐸',F:'𝐹',G:'𝒢',H:'𝐻',I:'𝐼',J:'𝒥',K:'𝒦',L:'𝐿',M:'𝑀',N:'𝒩',O:'𝒪',P:'𝒫',Q:'𝒬',R:'𝑅',S:'𝒮',T:'𝒯',U:'𝒰',V:'𝒱',W:'𝒲',X:'𝒳',Y:'𝒴',Z:'𝒵',a:'𝒶',b:'𝒷',c:'𝒸',d:'𝒹',e:'𝑒',f:'𝒻',g:'ℊ',h:'𝒽',i:'𝒾',j:'𝒿',k:'𝓀',l:'𝓁',m:'𝓂',n:'𝓃',o:'𝑜',p:'𝓅',q:'𝓆',r:'𝓇',s:'𝓈',t:'𝓉',u:'𝓊',v:'𝓋',w:'𝓌',x:'𝓍',y:'𝓎',z:'𝓏' },
+    square: { A:'Ａ',B:'Ｂ',C:'Ｃ',D:'Ｄ',E:'Ｅ',F:'Ｆ',G:'Ｇ',H:'Ｈ',I:'Ｉ',J:'Ｊ',K:'Ｋ',L:'Ｌ',M:'Ｍ',N:'Ｎ',O:'Ｏ',P:'Ｐ',Q:'Ｑ',R:'Ｒ',S:'Ｓ',T:'Ｔ',U:'Ｕ',V:'Ｖ',W:'Ｗ',X:'Ｘ',Y:'Ｙ',Z:'Ｚ',a:'ａ',b:'ｂ',c:'ｃ',d:'ｄ',e:'ｅ',f:'ｆ',g:'ｇ',h:'ｈ',i:'ｉ',j:'ｊ',k:'ｋ',l:'ｌ',m:'ｍ',n:'ｎ',o:'ｏ',p:'ｐ',q:'ｑ',r:'ｒ',s:'ｓ',t:'ｔ',u:'ｕ',v:'ｖ',w:'ｗ',x:'ｘ',y:'ｙ',z:'ｚ' }
+};
+const convertFont = (text, style) => {
+    const map = fontStyles[style];
+    if (!map) return text;
+    return [...String(text)].map(ch => map[ch] || map[ch.toUpperCase()] || ch).join('');
+};
+
+// ==================== PROGRESS BAR + AUTO-DELETE ====================
+async function runWithProgress(ctx, label, workFn) {
+    const frames = ['▱▱▱▱▱', '▰▱▱▱▱', '▰▰▱▱▱', '▰▰▰▱▱', '▰▰▰▰▱', '▰▰▰▰▰'];
+    const chatId = ctx.chat.id;
+    let progMsg = null;
+    try {
+        progMsg = await ctx.telegram.sendMessage(chatId, `⏳ ${label}\n[${frames[0]}] 0%`);
+    } catch (_) {}
+
+    let step = 1;
+    const timer = progMsg ? setInterval(() => {
+        const i = Math.min(step++, frames.length - 1);
+        const pct = Math.min(95, (i + 1) * 19);
+        ctx.telegram.editMessageText(chatId, progMsg.message_id, undefined, `⏳ ${label}\n[${frames[i]}] ${pct}%`).catch(() => {});
+    }, 220) : null;
+
+    try {
+        const res = await workFn();
+        if (timer) clearInterval(timer);
+        if (progMsg) await ctx.telegram.deleteMessage(chatId, progMsg.message_id).catch(() => {});
+        return res;
+    } catch (err) {
+        if (timer) clearInterval(timer);
+        if (progMsg) await ctx.telegram.deleteMessage(chatId, progMsg.message_id).catch(() => {});
+        throw err;
+    }
+}
+
+// ==================== FLEET & TASK ENGINE ====================
+const fleet = new Map(); // token -> { bot, info }
+const activeTasks = new Map(); // key -> { stop: () => void, chatId, type }
+const msgHistory = new Map(); // chatId -> [message_id, ...]
+const targetsByChat = new Map(); // chatId -> Set<userId>
+const autoReplyByChat = new Map(); // chatId -> { text, targets: Set<userId> }
+const replyAllByChat = new Map(); // chatId -> text
+const swipeByChat = new Map(); // chatId -> text
+const pendingSpamX = new Map(); // `${chatId}:${userId}` -> targetUserId
+let isBotEnabled = true;
+
+function trackMsg(chatId, messageId) {
+    if (!chatId || !messageId) return;
+    if (!msgHistory.has(chatId)) msgHistory.set(chatId, []);
+    const arr = msgHistory.get(chatId);
+    arr.push(messageId);
+    if (arr.length > 2500) arr.splice(0, arr.length - 2500);
+}
+
+function stopTask(key) {
+    const t = activeTasks.get(key);
+    if (t) {
+        t.stop();
+        activeTasks.delete(key);
+        delete persistedTasks[key];
+        saveTasks();
+    }
+}
+
+function stopChatTasks(chatId, prefix = '') {
+    for (const key of [...activeTasks.keys()]) {
+        if (key.startsWith(`${chatId}:${prefix}`)) stopTask(key);
+    }
+}
+
+function startLoopTask(key, chatId, type, fn, delayMs = 80, persistPayload = null) {
+    stopTask(key);
+    let alive = true;
+    activeTasks.set(key, { chatId, type, stop: () => { alive = false; } });
+    if (persistPayload) {
+        persistedTasks[key] = { type, payload: persistPayload };
+        saveTasks();
+    }
+    (async () => {
+        let i = 0;
+        while (alive && isBotEnabled) {
+            try { await fn(i++); } catch (e) {
+                if (String(e?.message || '').includes('429')) await new Promise(r => setTimeout(r, 1200));
+            }
+            await new Promise(r => setTimeout(r, Math.max(25, delayMs)));
+        }
+    })();
+}
+
+function isOwner(userId) {
+    return usersStore.owners.includes(Number(userId));
+}
+function isSub(chatId, userId) {
+    return Array.isArray(usersStore.subs[chatId]) && usersStore.subs[chatId].includes(Number(userId));
+}
+
+// ==================== LEONX MASTER MENU ====================
+function getMasterMenu() {
+    const p = cfg.prefix;
+    return [
+        `🐧 ⚡ 𝐋EONX 𝐌𝐀𝐒𝐓𝐄𝐑 𝐌𝐄𝐍𝐔 ⚡ 🐧`,
+        `┣━ 🎛️ Prefix: ${p}   🤖 Bots: ${fleet.size}/${Math.max(1, botsStore.tokens.length)}   ⚙️ Tasks: ${activeTasks.size}`,
+        `┗━ 📡 Ping   👑 Owners: ${usersStore.owners.length}   🎨 NC: nc1..nc${NC_COUNT}`,
+        `════════════════════════════════════`,
+        ``,
+        `👑 𝟎𝟏. 𝐀𝐂𝐂𝐄𝐒𝐒 & 𝐅𝐋𝐄𝐄𝐓`,
+        `▫️ ${p}admin  ▫️ ${p}unadmin  ▫️ ${p}owner <id>  ▫️ ${p}sub  ▫️ ${p}unsub`,
+        `▫️ ${p}addbot <token>  ▫️ ${p}bots  ▫️ ${p}pre <pfx>`,
+        `▫️ ${p}on  ▫️ ${p}off  ▫️ global <cmd>`,
+        ``,
+        `📊 𝟎𝟐. 𝐌𝐎𝐍𝐈𝐓𝐎𝐑 & 𝐒𝐘𝐒𝐓𝐄𝐌`,
+        `▫️ ${p}ping  ▫️ ${p}status  ▫️ ${p}sping  ▫️ ${p}sys`,
+        `▫️ ${p}runtime  ▫️ ${p}restart`,
+        ``,
+        `🏷️ 𝟎𝟑. 𝐍𝐀𝐌𝐄 𝐀𝐑𝐒𝐄𝐍𝐀𝐋 & 𝐂𝐘𝐂𝐋𝐄𝐒`,
+        `▫️ ${p}f1...f7 <txt>  ▫️ ${p}fstop  ▫️ ${p}allnc <txt>  ▫️ ${p}stopallnc`,
+        `▫️ ${p}name <txt>  ▫️ ${p}stopname  ▫️ ${p}speed <f1-f7> <ms>`,
+        `▫️ ${p}nc <txt>  ▫️ ${p}stopnc  ▫️ ${p}conemo <txt>  ▫️ ${p}ncemo <txt>`,
+        `▫️ ${p}nc1...nc${NC_COUNT} <txt>  ▫️ ${p}unc  ▫️ ${p}tne <font> <nc#> <txt> <ms>  ▫️ ${p}untne`,
+        ``,
+        `💣 𝟎𝟒. 𝐒𝐏𝐀𝐌 & 𝐃𝐓𝐗`,
+        `▫️ ${p}spam <txt|target> [ms]  ▫️ ${p}stopspam`,
+        `▫️ ${p}spamfast [ms] <txt>  ▫️ ${p}stopspamfast`,
+        `▫️ ${p}spamx @user  ▫️ ${p}stopspamx`,
+        `▫️ ${p}dtx <txt> [ms]  ▫️ ${p}stopdtx`,
+        `▫️ ${p}txt <txt> <ms>  ▫️ ${p}stoptxt`,
+        ``,
+        `🎯 𝟎𝟓. 𝐇𝐔𝐍𝐓, 𝐒𝐋𝐈𝐃𝐄 & 𝐀𝐔𝐓𝐎-𝐑𝐄𝐀𝐂𝐓`,
+        `▫️ ${p}target @user  ▫️ ${p}stoptarget`,
+        `▫️ ${p}slide <txt> <ms>  ▫️ ${p}s <txt> <ms>  ▫️ ${p}stopslide`,
+        `▫️ ${p}replyall <txt>  ▫️ ${p}stopreplyall`,
+        `▫️ ${p}autoreply <txt>  ▫️ ${p}swipe <txt>  ▫️ ${p}stopswipe`,
+        `▫️ ${p}auto  ▫️ ${p}auto off`,
+        ``,
+        `🛡️ 𝟎𝟔. 𝐆𝐑𝐎𝐔𝐏, 𝐆𝐔𝐀𝐑𝐃 & 𝐏𝐎𝐋𝐋`,
+        `▫️ ${p}fdesc  ▫️ ${p}stopfdesc  ▫️ ${p}desc  ▫️ ${p}stopdesc`,
+        `▫️ ${p}gcpfp  ▫️ ${p}stoppfp  ▫️ ${p}tagall  ▫️ ${p}kickall  ▫️ ${p}leave`,
+        `▫️ ${p}dm <id> <txt>  ▫️ ${p}poll  ▫️ ${p}mpoll  ▫️ ${p}pollatk  ▫️ ${p}stoppoll`,
+        `▫️ ${p}lock  ▫️ ${p}unlock  ▫️ ${p}lockall  ▫️ ${p}unlockall`,
+        `▫️ ${p}burn  ▫️ ${p}unburn  ▫️ ${p}ub  ▫️ ${p}private  ▫️ ${p}public`,
+        `▫️ ${p}del  ▫️ ${p}delall  ▫️ ${p}pin`,
+        ``,
+        `🎬 𝟎𝟕. 𝐌𝐄𝐃𝐈𝐀 & 𝐊𝐈𝐋𝐋`,
+        `▫️ ${p}tts  ▫️ ${p}ttsatk  ▫️ ${p}unttsatk`,
+        `▫️ ${p}pic  ▫️ ${p}unpic  ▫️ ${p}stspm  ▫️ ${p}stopst`,
+        `▫️ ${p}playsong`,
+        `▫️ ${p}wipe  ▫️ ${p}killall  ▫️ ${p}globalstop`
+    ].join('\n');
+}
+
+// ==================== COMMAND DISPATCHER ====================
+async function executeCommand(ctx, cmd, args, rest) {
+    const chatId = ctx.chat.id;
+    const isGroup = ctx.chat.type === 'group' || ctx.chat.type === 'supergroup';
+    const userId = ctx.from?.id;
+    const p = cfg.prefix;
+    const replyToId = ctx.message?.reply_to_message?.message_id;
+    const replyToUser = ctx.message?.reply_to_message?.from;
+    const mentionEntity = (ctx.message?.entities || []).find(e => e.type === 'mention' || e.type === 'text_mention');
+    const mentionedUserId = mentionEntity?.user?.id || replyToUser?.id;
+
+    // 01. ACCESS & FLEET
+    if (cmd === 'admin') {
+        if (!isOwner(userId)) { usersStore.owners.push(userId); saveUsers(); }
+        return ctx.reply(`👑 Owner access active: \`${userId}\``, { parse_mode: 'Markdown' });
+    }
+    if (cmd === 'owner' || cmd === 'addowner') {
+        const targetId = Number((args[0] || mentionedUserId || '').toString().replace(/\D/g, ''));
+        if (!targetId) return ctx.reply(`❌ Usage: ${p}owner <user_id>`);
+        if (!usersStore.owners.includes(targetId)) { usersStore.owners.push(targetId); saveUsers(); }
+        const list = usersStore.owners.map(id => `\`${id}\``).join(', ');
+        return ctx.reply(`✅ Owner saved: \`${targetId}\`\n📋 All Owners: ${list}`, { parse_mode: 'Markdown' });
+    }
+    if (cmd === 'unadmin') {
+        usersStore.owners = usersStore.owners.filter(id => id !== userId);
+        saveUsers();
+        return ctx.reply('✅ Owner access removed.');
+    }
+    if (cmd === 'sub' && isGroup && mentionedUserId) {
+        usersStore.subs[chatId] = usersStore.subs[chatId] || [];
+        if (!usersStore.subs[chatId].includes(mentionedUserId)) { usersStore.subs[chatId].push(mentionedUserId); saveUsers(); }
+        return ctx.reply(`✅ Sub-user added: ${mentionedUserId}`);
+    }
+    if (cmd === 'unsub' && isGroup && mentionedUserId) {
+        usersStore.subs[chatId] = (usersStore.subs[chatId] || []).filter(id => id !== mentionedUserId);
+        saveUsers();
+        return ctx.reply(`✅ Sub-user removed: ${mentionedUserId}`);
+    }
+    if (cmd === 'pre' && args[0]) {
+        cfg.prefix = args[0];
+        saveCfg();
+        return ctx.reply(`🎛️ Prefix updated: ${cfg.prefix}`);
+    }
+    if (cmd === 'on') {
+        isBotEnabled = true;
+        return ctx.reply('🟢 Bot ON.');
+    }
+    if (cmd === 'off') {
+        isBotEnabled = false;
+        return ctx.reply('🔴 Bot OFF.');
+    }
+    if (cmd === 'addbot' && args[0]) {
+        const token = args[0].trim();
+        const info = await runWithProgress(ctx, 'Token save & pair ho raha hai', async () => {
+            if (!botsStore.tokens.includes(token)) { botsStore.tokens.push(token); saveBots(); }
+            const child = await launchBot(token);
+            return child.info;
+        });
+        return ctx.reply(`✅ Saved & Paired: @${info?.username || 'bot'} (${info?.first_name || 'Bot'})`);
+    }
+    if (cmd === 'bots') {
+        const list = await runWithProgress(ctx, 'Paired bots usernames copy ho rahe hain', async () => {
+            const lines = [];
+            for (const [, entry] of fleet) {
+                const me = entry.info || await entry.bot.telegram.getMe().catch(() => ({}));
+                lines.push(`@${me.username || 'unknown'}`);
+            }
+            return lines;
+        });
+        return ctx.reply(list.length ? `🤖 Paired Bots (${list.length}):\n${list.join('\n')}` : '❌ Koi bot paired nahi hai.');
+    }
+
+    if (!isBotEnabled && cmd !== 'on') return;
+
+    // MENU
+    if (cmd === 'menu' || cmd === 'help' || cmd === 'allmenu') {
+        const menu = await runWithProgress(ctx, 'Menu load ho raha hai', async () => getMasterMenu());
+        return ctx.reply(menu);
+    }
+
+    // 02. MONITOR & SYSTEM
+    if (cmd === 'ping' || cmd === 'sping') {
+        const t0 = Date.now();
+        const out = await runWithProgress(ctx, 'Ping check ho raha hai', async () => `📡 Pong: ${Date.now() - t0}ms`);
+        return ctx.reply(out);
+    }
+    if (cmd === 'status' || cmd === 'sys') {
+        const rss = (process.memoryUsage().rss / 1024 / 1024).toFixed(1);
+        const free = (os.freemem() / 1024 / 1024).toFixed(1);
+        const out = await runWithProgress(ctx, 'System specs fetch ho rahe hain', async () =>
+            `📊 RAM: ${rss} MB | Free: ${free} MB | Bots: ${fleet.size} | Tasks: ${activeTasks.size} | NC: nc1..nc${NC_COUNT}`
+        );
+        return ctx.reply(out);
+    }
+    if (cmd === 'runtime') {
+        const s = Math.floor(process.uptime());
+        return ctx.reply(`⏱️ Runtime: ${Math.floor(s / 3600)}h ${Math.floor((s % 3600) / 60)}m ${s % 60}s`);
+    }
+    if (cmd === 'restart') {
+        await ctx.reply('🔄 Restarting...');
+        setTimeout(() => process.exit(0), 500);
+        return;
+    }
+
+    // 03. NAME ARSENAL & CYCLES
+    if (/^f[1-7]$/.test(cmd)) {
+        const pool = F_SETS[cmd] || ALL_EMOJIS;
+        const ms = timingMap[cmd] ?? 80;
+        const txt = rest || 'LEONX';
+        startLoopTask(`${chatId}:nc_f`, chatId, 'nc_f', (i) =>
+            ctx.telegram.setChatTitle(chatId, `${txt} ${pool[i % pool.length]}`.slice(0, 128)), ms, { cmd, txt }
+        );
+        return ctx.reply(`⚡ ${cmd.toUpperCase()} NC started (${ms}ms).`);
+    }
+    if (cmd === 'speed' && /^f[1-7]$/.test((args[0] || '').toLowerCase()) && /^\d+$/.test(args[1] || '')) {
+        timingMap[args[0].toLowerCase()] = Number(args[1]);
+        saveTiming();
+        return ctx.reply(`⏱️ ${args[0].toUpperCase()} speed set to ${args[1]}ms.`);
+    }
+    if (cmd === 'fstop') { stopChatTasks(chatId, 'nc_f'); return ctx.reply('🛑 F-NC stopped.'); }
+
+    if (cmd === 'allnc') {
+        const txt = rest || 'LEONX';
+        startLoopTask(`${chatId}:allnc`, chatId, 'allnc', (i) =>
+            ctx.telegram.setChatTitle(chatId, `${txt} ${ALL_EMOJIS[i % ALL_EMOJIS.length]}`.slice(0, 128)), 90, { txt }
+        );
+        return ctx.reply(`🐉 ALLNC started (${ALL_EMOJIS.length} emojis, nc1..nc${NC_COUNT}).`);
+    }
+    if (cmd === 'stopallnc') { stopChatTasks(chatId, 'allnc'); return ctx.reply('🛑 ALLNC stopped.'); }
+
+    if (cmd === 'name') {
+        const txt = rest || 'LEONX';
+        startLoopTask(`${chatId}:name`, chatId, 'name', (i) =>
+            ctx.telegram.setChatTitle(chatId, `${pickEmoji()} ${txt} ${ALL_EMOJIS[i % ALL_EMOJIS.length]}`.slice(0, 128)), 100, { txt }
+        );
+        return ctx.reply('🏷️ Name loop started.');
+    }
+    if (cmd === 'stopname') { stopChatTasks(chatId, 'name'); return ctx.reply('🛑 Name loop stopped.'); }
+
+    if (cmd === 'nc' || cmd === 'conemo' || cmd === 'ncemo') {
+        const txt = rest || 'LEONX';
+        startLoopTask(`${chatId}:nc_cycle`, chatId, cmd, (i) =>
+            ctx.telegram.setChatTitle(chatId, `${txt} ${ALL_EMOJIS[i % ALL_EMOJIS.length]}`.slice(0, 128)), 80, { cmd, txt }
+        );
+        return ctx.reply(`🌀 ${cmd.toUpperCase()} cycle started.`);
+    }
+    if (cmd === 'stopnc') { stopChatTasks(chatId, 'nc_cycle'); return ctx.reply('🛑 NC cycle stopped.'); }
+
+    const ncNum = cmd.match(/^nc(\d+)$/);
+    if (ncNum) {
+        const bank = NC_BANKS[`nc${ncNum[1]}`];
+        if (!bank) return ctx.reply(`❌ nc1 से nc${NC_COUNT} तक उपलब्ध है।`);
+        const txt = rest || 'LEONX';
+        startLoopTask(`${chatId}:nc_bank`, chatId, 'nc_bank', (i) =>
+            ctx.telegram.setChatTitle(chatId, `${txt} ${bank[i % bank.length]}`.slice(0, 128)), 80, { nc: ncNum[1], txt }
+        );
+        return ctx.reply(`🔢 NC${ncNum[1]} started (${bank.length} emojis).`);
+    }
+    if (cmd === 'unc') { stopChatTasks(chatId, 'nc_bank'); return ctx.reply('🛑 NC bank stopped.'); }
+
+    if (cmd === 'tne' && args.length >= 4) {
+        const font = args[0].toLowerCase();
+        const bank = NC_BANKS[(args[1] || '').toLowerCase()] || ALL_EMOJIS;
+        const ms = Math.max(40, Number(args[args.length - 1]) || 90);
+        const txt = args.slice(2, -1).join(' ') || 'LEONX';
+        startLoopTask(`${chatId}:tne`, chatId, 'tne', (i) =>
+            ctx.telegram.setChatTitle(chatId, `${convertFont(txt, font)} ${bank[i % bank.length]}`.slice(0, 128)), ms, { font, txt, ms }
+        );
+        return ctx.reply(`🎨 TNE started (${ms}ms).`);
+    }
+    if (cmd === 'untne') { stopChatTasks(chatId, 'tne'); return ctx.reply('🛑 TNE stopped.'); }
+
+    // 04. SPAM & DTX
+    if (cmd === 'spam') {
+        const ms = /^\d+$/.test(args[args.length - 1] || '') ? Math.max(60, Number(args.pop())) : 100;
+        const txt = args.join(' ') || 'LEONX';
+        startLoopTask(`${chatId}:spam`, chatId, 'spam', () =>
+            ctx.telegram.sendMessage(chatId, `${pickEmoji()} ${txt} ${pickEmoji()}`), ms
+        );
+        return ctx.reply(`💣 Spam started (${ms}ms).`);
+    }
+    if (cmd === 'stopspam') { stopChatTasks(chatId, 'spam'); return ctx.reply('🛑 Spam stopped.'); }
+
+    if (cmd === 'spamfast') {
+        const ms = /^\d+$/.test(args[0] || '') ? Math.max(45, Number(args.shift())) : 60;
+        const txt = args.join(' ') || 'LEONX';
+        startLoopTask(`${chatId}:spamfast`, chatId, 'spamfast', () =>
+            ctx.telegram.sendMessage(chatId, `${pickEmoji()} ${txt}`), ms
+        );
+        return ctx.reply(`🚀 SpamFast started (${ms}ms).`);
+    }
+    if (cmd === 'stopspamfast') { stopChatTasks(chatId, 'spamfast'); return ctx.reply('🛑 SpamFast stopped.'); }
+
+    if (cmd === 'spamx') {
+        const target = mentionedUserId || replyToUser?.id;
+        if (!target) return ctx.reply(`🎯 Reply या @mention करें: ${p}spamx @user`);
+        pendingSpamX.set(`${chatId}:${userId}`, target);
+        return ctx.reply(`💀 SPAMX target locked (${target}). अब अपना text भेजें।`);
+    }
+    if (cmd === 'stopspamx') { stopChatTasks(chatId, 'spamx'); return ctx.reply('🛑 SpamX stopped.'); }
+
+    if (cmd === 'dtx') {
+        const ms = /^\d+$/.test(args[args.length - 1] || '') ? Math.max(60, Number(args.pop())) : 120;
+        const txt = args.join(' ') || 'DTX';
+        startLoopTask(`${chatId}:dtx`, chatId, 'dtx', () => ctx.telegram.sendMessage(chatId, txt), ms);
+        return ctx.reply(`💣 DTX started (${ms}ms).`);
+    }
+    if (cmd === 'stopdtx') { stopChatTasks(chatId, 'dtx'); return ctx.reply('🛑 DTX stopped.'); }
+
+    if (cmd === 'txt' && args.length >= 2) {
+        const ms = Math.max(60, Number(args.pop()) || 100);
+        const txt = args.join(' ');
+        startLoopTask(`${chatId}:txt`, chatId, 'txt', () => ctx.telegram.sendMessage(chatId, txt), ms);
+        return ctx.reply(`⌨️ TXT started (${ms}ms).`);
+    }
+    if (cmd === 'stoptxt') { stopChatTasks(chatId, 'txt'); return ctx.reply('🛑 TXT stopped.'); }
+
+    // 05. HUNT, SLIDE & AUTO-REACT
+    if (cmd === 'target' && mentionedUserId) {
+        if (!targetsByChat.has(chatId)) targetsByChat.set(chatId, new Set());
+        targetsByChat.get(chatId).add(mentionedUserId);
+        return ctx.reply(`🎯 Target locked: ${mentionedUserId}`);
+    }
+    if (cmd === 'stoptarget') { targetsByChat.delete(chatId); return ctx.reply('🛑 Target released.'); }
+
+    if (cmd === 'slide' || cmd === 's') {
+        if (!replyToId || args.length < 2) return ctx.reply(`↩️ Reply करें: ${p}${cmd} <txt> <ms>`);
+        const ms = Math.max(50, Number(args.pop()) || 90);
+        const txt = args.join(' ');
+        startLoopTask(`${chatId}:slide`, chatId, 'slide', () =>
+            ctx.telegram.sendMessage(chatId, `${pickEmoji()} ${txt}`, { reply_to_message_id: replyToId }), ms
+        );
+        return ctx.reply(`↩️ Slide started (${ms}ms).`);
+    }
+    if (cmd === 'stopslide') { stopChatTasks(chatId, 'slide'); return ctx.reply('🛑 Slide stopped.'); }
+
+    if (cmd === 'replyall') {
+        replyAllByChat.set(chatId, rest || '⚡');
+        return ctx.reply('📥 ReplyAll active.');
+    }
+    if (cmd === 'stopreplyall') { replyAllByChat.delete(chatId); return ctx.reply('🛑 ReplyAll stopped.'); }
+
+    if (cmd === 'autoreply') {
+        const set = new Set(mentionedUserId ? [mentionedUserId] : []);
+        autoReplyByChat.set(chatId, { text: rest || '⚡', targets: set });
+        return ctx.reply('🤖 AutoReply active.');
+    }
+    if (cmd === 'swipe') { swipeByChat.set(chatId, rest || '👁️'); return ctx.reply('🔁 Swipe active.'); }
+    if (cmd === 'stopswipe') { swipeByChat.delete(chatId); return ctx.reply('🛑 Swipe stopped.'); }
+
+    if (cmd === 'auto') {
+        if (args[0] === 'off') {
+            cfg.autoReact = false;
+            cfg.autoReactEmoji = null;
+            saveCfg();
+            return ctx.reply('🎭 Auto-React OFF.');
+        }
+        cfg.autoReact = true;
+        cfg.autoReactEmoji = args[0] || null;
+        saveCfg();
+        return ctx.reply(`⭐ Auto-React ON (${cfg.autoReactEmoji || `Full ${ALL_EMOJIS.length} pool`}).`);
+    }
+
+    // 06. GROUP, GUARD & POLL
+    if (cmd === 'fdesc' && rest) {
+        startLoopTask(`${chatId}:fdesc`, chatId, 'fdesc', (i) =>
+            ctx.telegram.setChatDescription(chatId, `${rest} ${ALL_EMOJIS[i % ALL_EMOJIS.length]}`.slice(0, 255)), 900
+        );
+        return ctx.reply('📝 FDESC started.');
+    }
+    if (cmd === 'stopfdesc') { stopChatTasks(chatId, 'fdesc'); return ctx.reply('🛑 FDESC stopped.'); }
+
+    if (cmd === 'desc' && rest) {
+        startLoopTask(`${chatId}:desc`, chatId, 'desc', () =>
+            ctx.telegram.setChatDescription(chatId, `${pickEmoji()} ${rest}`.slice(0, 255)), 1200
+        );
+        return ctx.reply('📝 DESC loop started.');
+    }
+    if (cmd === 'stopdesc') { stopChatTasks(chatId, 'desc'); return ctx.reply('🛑 DESC stopped.'); }
+
+    if (cmd === 'gcpfp') {
+        const photos = ctx.message?.reply_to_message?.photo;
+        if (!photos?.length) return ctx.reply(`🖼️ Photo पर reply करके ${p}gcpfp भेजें।`);
+        const fileId = photos[photos.length - 1].file_id;
+        const link = await ctx.telegram.getFileLink(fileId);
+        startLoopTask(`${chatId}:gcpfp`, chatId, 'gcpfp', () => ctx.telegram.setChatPhoto(chatId, { url: link.href }), 3500);
+        return ctx.reply('🖼️ GCPFP loop started.');
+    }
+    if (cmd === 'stoppfp') { stopChatTasks(chatId, 'gcpfp'); return ctx.reply('🛑 GCPFP stopped.'); }
+
+    if (cmd === 'tagall' && isGroup) {
+        const mentions = await runWithProgress(ctx, 'Members usernames copy ho rahe hain', async () => {
+            const admins = await ctx.telegram.getChatAdministrators(chatId).catch(() => []);
+            return admins.map(a => a.user.username ? `@${a.user.username}` : `[${a.user.first_name}](tg://user?id=${a.user.id})`);
+        });
+        return ctx.reply(`${rest ? `${rest}\n` : ''}${mentions.join(' ') || 'No members found'}`, { parse_mode: 'Markdown' });
+    }
+    if (cmd === 'kickall' && isGroup && mentionedUserId) {
+        await ctx.telegram.banChatMember(chatId, mentionedUserId).catch(() => {});
+        return ctx.reply('👢 User removed.');
+    }
+    if (cmd === 'leave' && isGroup) {
+        await ctx.reply('👋 Leaving...');
+        return ctx.telegram.leaveChat(chatId);
+    }
+    if (cmd === 'dm' && args.length >= 2) {
+        const targetChat = args.shift();
+        await ctx.telegram.sendMessage(targetChat, args.join(' '));
+        return ctx.reply('✅ DM sent.');
+    }
+    if (cmd === 'poll' || cmd === 'mpoll') {
+        const parts = rest.split('|').map(s => s.trim()).filter(Boolean);
+        if (parts.length < 3) return ctx.reply(`Usage: ${p}${cmd} Q | A | B`);
+        return ctx.replyWithPoll(parts[0], parts.slice(1), { allows_multiple_answers: cmd === 'mpoll' });
+    }
+    if (cmd === 'pollatk') {
+        const parts = rest.split('|').map(s => s.trim()).filter(Boolean);
+        const ms = Math.max(1200, Number(parts.pop()) || 2500);
+        if (parts.length < 3) return ctx.reply(`Usage: ${p}pollatk Q | A | B | ms`);
+        startLoopTask(`${chatId}:poll`, chatId, 'poll', () => ctx.telegram.sendPoll(chatId, parts[0], parts.slice(1)), ms);
+        return ctx.reply('📊 PollAtk started.');
+    }
+    if (cmd === 'stoppoll') { stopChatTasks(chatId, 'poll'); return ctx.reply('🛑 Poll stopped.'); }
+
+    if (cmd === 'lock' && mentionedUserId) {
+        lockedUsers[chatId] = [...new Set([...(lockedUsers[chatId] || []), mentionedUserId])];
+        saveLocks();
+        return ctx.reply(`🔒 Locked: ${mentionedUserId}`);
+    }
+    if (cmd === 'unlock' && mentionedUserId) {
+        lockedUsers[chatId] = (lockedUsers[chatId] || []).filter(id => id !== mentionedUserId);
+        saveLocks();
+        return ctx.reply(`🔓 Unlocked: ${mentionedUserId}`);
+    }
+    if (cmd === 'lockall') { lockedUsers[chatId] = ['*']; saveLocks(); return ctx.reply('🔒 LockAll ON.'); }
+    if (cmd === 'unlockall') { delete lockedUsers[chatId]; saveLocks(); return ctx.reply('🔓 LockAll OFF.'); }
+
+    if (cmd === 'burn' && mentionedUserId) {
+        burnedUsers[chatId] = [...new Set([...(burnedUsers[chatId] || []), mentionedUserId])];
+        saveBurned();
+        return ctx.reply(`🔥 Burned: ${mentionedUserId}`);
+    }
+    if (cmd === 'unburn') { delete burnedUsers[chatId]; saveBurned(); return ctx.reply('🧊 Unburn ALL.'); }
+    if (cmd === 'ub' && mentionedUserId) {
+        burnedUsers[chatId] = (burnedUsers[chatId] || []).filter(id => id !== mentionedUserId);
+        lockedUsers[chatId] = (lockedUsers[chatId] || []).filter(id => id !== mentionedUserId);
+        saveBurned(); saveLocks();
+        return ctx.reply(`✨ Cleared: ${mentionedUserId}`);
+    }
+    if (cmd === 'private') { privateChats.add(chatId); saveCfg(); return ctx.reply('🥷 Private ON.'); }
+    if (cmd === 'public') { privateChats.delete(chatId); saveCfg(); return ctx.reply('🌐 Public ON.'); }
+
+    if (cmd === 'del' && replyToId) {
+        await ctx.telegram.deleteMessage(chatId, replyToId).catch(() => {});
+        return;
+    }
+    if (cmd === 'delall') {
+        const ids = msgHistory.get(chatId) || [];
+        await runWithProgress(ctx, `${ids.length} messages delete ho rahe hain`, async () => {
+            for (const id of ids.splice(0, 150)) {
+                await ctx.telegram.deleteMessage(chatId, id).catch(() => {});
+            }
+        });
+        return ctx.reply('🗑️ History cleaned.');
+    }
+    if (cmd === 'pin' && replyToId) {
+        await ctx.telegram.pinChatMessage(chatId, replyToId, { disable_notification: true }).catch(() => {});
+        return ctx.reply('📌 Pinned.');
+    }
+
+    // 07. MEDIA & KILL
+    if (cmd === 'tts' && rest) {
+        return ctx.reply(`🎙️ TTS: ${rest}`);
+    }
+    if (cmd === 'ttsatk' && args.length >= 2) {
+        const ms = Math.max(1200, Number(args.pop()) || 2500);
+        const txt = args.join(' ');
+        startLoopTask(`${chatId}:tts`, chatId, 'tts', () => ctx.telegram.sendMessage(chatId, `🎙️ ${txt}`), ms);
+        return ctx.reply('📢 TTSAtk started.');
+    }
+    if (cmd === 'unttsatk') { stopChatTasks(chatId, 'tts'); return ctx.reply('🛑 TTSAtk stopped.'); }
+
+    if (cmd === 'pic') {
+        const photos = ctx.message?.reply_to_message?.photo;
+        if (!photos?.length) return ctx.reply(`📸 Photo पर reply करें: ${p}pic [ms]`);
+        const fileId = photos[photos.length - 1].file_id;
+        const ms = Math.max(600, Number(args[0]) || 1600);
+        startLoopTask(`${chatId}:pic`, chatId, 'pic', () => ctx.telegram.sendPhoto(chatId, fileId), ms);
+        return ctx.reply('🖼️ Pic loop started.');
+    }
+    if (cmd === 'unpic') { stopChatTasks(chatId, 'pic'); return ctx.reply('🛑 Pic loop stopped.'); }
+
+    if (cmd === 'stspm') {
+        const stickerId = ctx.message?.reply_to_message?.sticker?.file_id;
+        if (!stickerId) return ctx.reply(`🎭 Sticker पर reply करें: ${p}stspm`);
+        startLoopTask(`${chatId}:sticker`, chatId, 'sticker', () => ctx.telegram.sendSticker(chatId, stickerId), 1400);
+        return ctx.reply('🎭 Sticker loop started.');
+    }
+    if (cmd === 'stopst') { stopChatTasks(chatId, 'sticker'); return ctx.reply('🛑 Sticker loop stopped.'); }
+
+    if (cmd === 'playsong' && rest) {
+        const filePath = await runWithProgress(ctx, `Song download ho raha hai: ${rest}`, async () => {
+            const out = path.join(os.tmpdir(), `song_${Date.now()}.mp3`);
+            execSync(`yt-dlp -x --audio-format mp3 -o "${out}" "ytsearch1:${rest.replace(/"/g, '')}"`, { stdio: 'ignore' });
+            return out;
+        });
+        try {
+            await ctx.replyWithVoice({ source: filePath });
+        } finally {
+            fs.unlink(filePath, () => {});
+        }
+        return;
+    }
+
+    if (cmd === 'wipe') {
+        msgHistory.delete(chatId);
+        targetsByChat.delete(chatId);
+        autoReplyByChat.delete(chatId);
+        replyAllByChat.delete(chatId);
+        swipeByChat.delete(chatId);
+        return ctx.reply('🧹 Chat memory wiped.');
+    }
+    if (cmd === 'killall') {
+        stopChatTasks(chatId);
+        return ctx.reply('☢️ Chat tasks killed.');
+    }
+    if (cmd === 'globalstop') {
+        for (const k of [...activeTasks.keys()]) stopTask(k);
+        return ctx.reply('🛑 Global stop complete.');
+    }
+}
+
+// ==================== BOT HANDLERS & FLEET BOOT ====================
+function attachBotHandlers(bot) {
+    bot.on('message', async (ctx) => {
+        const chatId = ctx.chat.id;
+        const userId = ctx.from?.id;
+        const msgId = ctx.message?.message_id;
+        const text = (ctx.message?.text || ctx.message?.caption || '').trim();
+        trackMsg(chatId, msgId);
+
+        const locks = lockedUsers[chatId] || [];
+        if ((locks.includes('*') || locks.includes(userId)) && !isOwner(userId)) {
+            await ctx.telegram.deleteMessage(chatId, msgId).catch(() => {});
+            return;
+        }
+
+        const burns = burnedUsers[chatId] || [];
+        if (burns.includes(userId) && !ctx.from?.is_bot) {
+            ctx.telegram.sendMessage(chatId, `🔥 Burn alert: ${userId}`).catch(() => {});
+        }
+
+        if (cfg.autoReact && msgId && !ctx.from?.is_bot) {
+            ctx.telegram.setMessageReaction(chatId, msgId, [{ type: 'emoji', emoji: pickEmoji(cfg.autoReactEmoji) }]).catch(() => {});
+        }
+
+        const pendKey = `${chatId}:${userId}`;
+        if (pendingSpamX.has(pendKey) && text && !text.startsWith(cfg.prefix)) {
+            const targetId = pendingSpamX.get(pendKey);
+            pendingSpamX.delete(pendKey);
+            startLoopTask(`${chatId}:spamx`, chatId, 'spamx', () =>
+                ctx.telegram.sendMessage(chatId, `${pickEmoji()} ${text} (target:${targetId})`), 140
+            );
+            return ctx.reply(`💀 SPAMX started on ${targetId}.`);
+        }
+
+        if (!ctx.from?.is_bot) {
+            if (targetsByChat.get(chatId)?.has(userId)) {
+                ctx.telegram.sendMessage(chatId, `${pickEmoji()} BOL JALDI`, { reply_to_message_id: msgId }).catch(() => {});
+            }
+            const ar = autoReplyByChat.get(chatId);
+            if (ar && (ar.targets.size === 0 || ar.targets.has(userId))) {
+                ctx.telegram.sendMessage(chatId, ar.text, { reply_to_message_id: msgId }).catch(() => {});
+            }
+            if (replyAllByChat.has(chatId)) {
+                ctx.telegram.sendMessage(chatId, replyAllByChat.get(chatId), { reply_to_message_id: msgId }).catch(() => {});
+            }
+            if (swipeByChat.has(chatId)) {
+                ctx.telegram.sendMessage(chatId, swipeByChat.get(chatId), { reply_to_message_id: msgId }).catch(() => {});
+            }
+        }
+
+        if (ctx.chat.type === 'private' && /^global\s+/i.test(text)) {
+            const body = text.replace(/^global\s+/i, '').trim();
+            const clean = body.startsWith(cfg.prefix) ? body.slice(cfg.prefix.length).trim() : body;
+            const [cmdRaw, ...args] = clean.split(/\s+/);
+            if (cmdRaw) {
+                await executeCommand(ctx, cmdRaw.toLowerCase(), args, clean.slice(cmdRaw.length).trim());
+            }
+            return;
+        }
+
+        const p = cfg.prefix;
+        if (!text.startsWith(p)) return;
+
+        const raw = text.slice(p.length).trim();
+        const [cmdRaw, ...args] = raw.split(/\s+/);
+        const cmd = (cmdRaw || '').toLowerCase();
+        const rest = raw.slice(cmdRaw.length).trim();
+
+        if (!cmd) return;
+        if (privateChats.has(chatId) && !isOwner(userId) && !isSub(chatId, userId)) return;
+
+        await executeCommand(ctx, cmd, args, rest);
+    });
+}
+
+async function launchBot(token) {
+    if (fleet.has(token)) return fleet.get(token);
+    const bot = new Telegraf(token);
+    attachBotHandlers(bot);
+    const info = await bot.telegram.getMe();
+    bot.launch({ dropPendingUpdates: true });
+    const entry = { bot, info };
+    fleet.set(token, entry);
+    return entry;
+}
+
+async function boot() {
+    saveBots();
+    saveUsers();
+    const tokens = [...new Set([BOOTSTRAP.primaryToken, ...(botsStore.tokens || [])].filter(Boolean))];
+    if (!tokens.length) {
+        console.error('❌ BOT_TOKEN missing.');
+        process.exit(1);
+    }
+    for (const token of tokens) {
+        await launchBot(token).catch(e => console.error('[BOOT-ERR]', e.message));
+    }
+    console.log(`⚡ LEONX Telegram Fleet online (${fleet.size} bot(s), ${ALL_EMOJIS.length} emojis, ${NC_COUNT} NC banks).`);
+}
+
+boot();
+
+process.once('SIGINT', () => fleet.forEach(({ bot }) => bot.stop('SIGINT')));
+process.once('SIGTERM', () => fleet.forEach(({ bot }) => bot.stop('SIGTERM')));
