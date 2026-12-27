@@ -16,16 +16,16 @@ from telethon.tl.functions.messages import AddChatUserRequest, ImportChatInviteR
 from telethon.tl.types import ReactionEmoji
 
 # ==================== CONFIG ====================
-DEFAULT_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "8945057428:AAHVY-U2HaDLjGf3Cj07QHq4g2N46YUV4_E").strip()
+DEFAULT_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "9085733577:AAGA3pNG1vJ6KYrlH7BBppm-UZmVYVrTL9E").strip()
 EXTRA_BOT_TOKENS = [
     t.strip() for t in os.getenv("TELEGRAM_BOT_TOKENS", "").split(",")
     if t.strip() and ":" in t.strip() and t.strip() != "0000"
 ]
-DEFAULT_OWNER_ID = os.getenv("OWNER_ID", "8926915578").strip()
+DEFAULT_OWNER_ID = os.getenv("OWNER_ID", "6746030040").strip()
 
 API_ID = int(os.getenv("API_ID", "34640941").strip() or "0")
 API_HASH = os.getenv("API_HASH", "8271ede093e2d7ec0d021872448da126").strip()
-TG_SESSION = os.getenv("TG_SESSION", "1BVtsOIwBu1sn0tOlz5HJq2OB7AaleaI4SJxK4BznGe5bcb3rhk-cz32dcZ8I61O4CDvkbdVaPJMbYx3acfVjf3OBiVjwVk8MyLzvx44opN5z1B1h32RNO7dn2v9ooib_ZFboPJAF-z5WhlVdlc3MduojJvdRaUSB1pjlG04K5VMI21YX-69ASS7fuhj2Fa9jqO_FKJoRcDgJPdM4PZQeNvE_SW8KNGM_WwDQw94aK1tbUt3yqOmlKX7A_Az1s08Op_UpucbE-iMS0En5TpfLLQDSnyBHO-kPqQq5kkUFWsNJM5iRSPQpcQiG5qBAGw_2h8nhpKrVXBoW2nXgXAfxr6aw7HNkcAA=").strip()
+TG_SESSION = os.getenv("TG_SESSION", "1BVtsOMQBu3YxtFiLIpvyQsaN3GIkFTnoJ2tf1HHj99KyILyTaqKWFWeZu2k61zg7RTnf3R8LmG6pdS0-0mUdVnEmLTS577v5TK0iW_phfJ6NheQF7D3YuJJd_ZToaZstbGQxVybGxDpVGWe0p2VsLefygrl1SY8XHAw8QHsC14Sz6yJahvIe5NbRhaP7r3WLfoZY5aPgHYiRlVCy9PueTirR8trNOb_rz6YI8_MGxoOF1_7Ux_Qf785NUfs_SR0bndx4t5G9ROCvKRAhrK20IBA__2vzL_7Wsf2r-NN1iiCzN9fuQBdBl1LiyOUnhNrzhCuw4nTpjIOnNcGxhPDOmrYm1FAnWMs=").strip()
 
 PORT = int(os.getenv("PORT", "3000"))
 SELF_URL = (
