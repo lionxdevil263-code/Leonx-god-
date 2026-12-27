@@ -16,23 +16,22 @@ from telethon.tl.functions.messages import AddChatUserRequest, ImportChatInviteR
 from telethon.tl.types import ReactionEmoji
 
 # ==================== CONFIG ====================
-DEFAULT_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "9085733577:AAGA3pNG1vJ6KYrlH7BBppm-UZmVYVrTL9E").strip()
-DEFAULT_OWNER_ID = os.getenv("OWNER_ID", "6746030040").strip()
+DEFAULT_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "8945057428:AAHVY-U2HaDLjGf3Cj07QHq4g2N46YUV4_E").strip()
+EXTRA_BOT_TOKENS = [
+    t.strip() for t in os.getenv("TELEGRAM_BOT_TOKENS", "").split(",")
+    if t.strip() and ":" in t.strip() and t.strip() != "0000"
+]
+DEFAULT_OWNER_ID = os.getenv("OWNER_ID", "8926915578").strip()
 
-API_ID = int(os.getenv("API_ID", "34640941").strip() or "")
+API_ID = int(os.getenv("API_ID", "34640941").strip() or "0")
 API_HASH = os.getenv("API_HASH", "8271ede093e2d7ec0d021872448da126").strip()
-TG_SESSION = os.getenv("TG_SESSION", "1BVtsOIwBu2Pk5OpVkcpdlarBmsEN53i4iId8CZVbwOOU9R3MhT2W27UjM3P661k2O5tzeJ0G9GxPfLssQ_v0nGGGT0J_ptuXeNVUD-MMY3zKfS9usQcLaZVq5OK-6mVvWOCdjrgY5ExRzmvITnHa1r4yS_EQUyzRu9RZWt36V7rJrNLsA0ruax328GJveePbGZb22BQ5MRTw-pD7FdJELPyFIlHiKBiLRIueQFoGudE5m3ZfiGU2HXrAW7QvTOLEl1rohQUS05tCucF1web2_f43Y-dpplN1FpQL2u6RbraqF3bk_G3ixI1EDZJII7v0MNed0u6eROFQtG6BxuT16G7SeMcyo84=").strip()
+TG_SESSION = os.getenv("TG_SESSION", "1BVtsOIwBu1sn0tOlz5HJq2OB7AaleaI4SJxK4BznGe5bcb3rhk-cz32dcZ8I61O4CDvkbdVaPJMbYx3acfVjf3OBiVjwVk8MyLzvx44opN5z1B1h32RNO7dn2v9ooib_ZFboPJAF-z5WhlVdlc3MduojJvdRaUSB1pjlG04K5VMI21YX-69ASS7fuhj2Fa9jqO_FKJoRcDgJPdM4PZQeNvE_SW8KNGM_WwDQw94aK1tbUt3yqOmlKX7A_Az1s08Op_UpucbE-iMS0En5TpfLLQDSnyBHO-kPqQq5kkUFWsNJM5iRSPQpcQiG5qBAGw_2h8nhpKrVXBoW2nXgXAfxr6aw7HNkcAA=").strip()
 
 PORT = int(os.getenv("PORT", "3000"))
-RENDER_EXTERNAL_URL = (os.getenv("RENDER_EXTERNAL_URL") or "").strip().rstrip("/")
-RAILWAY_DOMAIN = (os.getenv("RAILWAY_PUBLIC_DOMAIN") or "").strip().rstrip("/")
-APP_URL = (os.getenv("APP_URL") or "").strip().rstrip("/")
 SELF_URL = (
-    RENDER_EXTERNAL_URL
-    or (f"https://{RAILWAY_DOMAIN}" if RAILWAY_DOMAIN else "")
-    or APP_URL
-    or f"http://127.0.0.1:{PORT}"
-).rstrip("/")
+    os.getenv("RAILWAY_PUBLIC_DOMAIN")
+    and f"https://{os.getenv('RAILWAY_PUBLIC_DOMAIN')}"
+) or os.getenv("APP_URL") or f"http://127.0.0.1:{PORT}"
 
 BASE_DIR = Path.home() / "linux_tg_hybrid"
 DATA_DIR = BASE_DIR / "data"
@@ -50,20 +49,91 @@ USER_EXTRA_EMOJIS = [
     "🤩", "🥳", "😎", "🥸", "🤯", "🥶", "🥵", "😱", "🔥", "⚡", "💥", "🐉", "👑", "🖤", "💜", "💙", "💚", "💛", "🧡", "❤️",
 ]
 
-EXTRA_EMOJIS_RAW = (
-    "😀 😃 😄 😁 😆 😅 😂 🤣 🥲 🥹 😊 😇 🙂 🙃 😉 😌 😍 🥰 😘 😗 😙 😚 😋 😛 😝 😜 🤪 🤨 🧐 🤓 😎 🥸 🤩 🥳 😏 😒 😞 😔 😟 😕 🙁 ☹️ 😣 😖 😫 😩 🥺 😢 😭 😤 😠 😡 🤬 🤯 😳 🥵 🥶 😱 😨 😰 😥 😓 🤗 🤔 🤭 🫢 🫣 🤫 🤥 😶 😐 😑 😬 🙄 😯 😦 😧 😮 😲 🥱 😴 🤤 😪 😵 🤐 🥴 🤢 🤮 🤧 😷 🤒 🤕 🤑 🤠 😈 👿 👹 👺 💀 ☠️ 👻 👽 👾 🤖 💩 😺 😸 😹 😻 😼 😽 🙀 😿 😾 🫨 🫩 🫠 🫡 🫤 🫥 😶‍🌫️ 😮‍💨 😵‍💫 🙂‍↔️ 🙂‍↕️ "
-    "👋 🤚 🖐 ✋ 🖖 👌 🤌 🤏 ✌️ 🤞 🤟 🤘 🤙 👈 👉 👆 👇 👍 👎 ✊ 👊 🤛 🤜 👏 🙌 🫶 👐 🤦 💁 🙋 🙇 🤷 💆 💇 🚶 🏃 💃 🕺 👯 🧖 🧗 🏇 ⛷ 🏂 🏌️ 🏄 🚣 🏊 🚴 🚵 🤸 🤼 🤽 🤾 🤹 💅 🤳 💪 🦵 🦶 👂 🦻 👃 🧠 🫀 🫁 🦷 🦴 👀 👁 👅 👄 💋 🩸 🤝 🫱🏻‍🫲🏼 🫱🏼‍🫲🏽 🫱🏽‍🫲🏾 🫱🏾‍🫲🏿 🫶🏻 🫶🏼 🫶🏽 🫶🏾 🫶🏿 🫂 🏻 🏼 🏽 🏾 🏿 "
-    "👶 👧 🧒 👦 👩 🧑 👨 👵 🧓 👴 👮 🕵️ 💂 🥷 👷 🤴 👸 👳 👲 🧕 🤵 👰 🤰 🫃 🫄 🤱 👼 🎅 🤶 🦸 🦹 🧙 🧚 🧛 🧜 🧝 🧞 🧟 🧌 🧑‍💻 👩‍💻 👨‍💻 🧑‍🔬 👩‍🔬 👨‍🔬 🧑‍🎨 👩‍🎨 👨‍🎨 🧑‍🚀 👩‍🚀 👨‍🚀 🧑‍🚒 👩‍🚒 👨‍🚒 🙋‍♂️ 🙋‍♀️ 🤷‍♂️ 🤷‍♀️ 🤦‍♂️ 🤦‍♀️ 🤦🏿‍♂️ 🤦🏿‍♀️ 🙅‍♂️ 🙅‍♀️ 🙆‍♂️ 🙆‍♀️ 💁‍♂️ 💁‍♀️ 🙇‍♂️ 🙇‍♀️ 🙎‍♂️ 🙎‍♀️ 🙍‍♂️ 🙍‍♀️ 🧖‍♂️ 🧖‍♀️ 🧗‍♂️ 🧗‍♀️ 🏋️‍♂️ 🏋️‍♀️ 🚴‍♂️ 🚴‍♀️ 🚵‍♂️ 🚵‍♀️ 🏃‍♂️ 🏃‍♀️ 🚶‍♂️ 🚶‍♀️ 👨‍👩‍👧 👨‍👩‍👧‍👦 👨‍👩‍👦‍👦 👨‍👩‍👧‍👧 👨‍👨‍👦 👨‍👨‍👧 👨‍👨‍👧‍👦 👨‍👨‍👦‍👦 👨‍👨‍👧‍👧 👩‍👩‍👦 👩‍👩‍👧 👩‍👩‍👧‍👦 👩‍👩‍👦‍👦 👩‍👩‍👧‍👧 👩‍❤️‍👨 👨‍❤️‍👨 👩‍❤️‍👩 👩‍❤️‍💋‍👨 👨‍❤️‍💋‍👨 👩‍❤️‍💋‍👩 "
-    "🐶 🐱 🐭 🐹 🐰 🦊 🐻 🐼 🐨 🐯 🦁 🐮 🐷 🐽 🐸 🐵 🙈 🙉 🙊 🐒 🐔 🐧 🐦 🐤 🐣 🐥 🦆 🦅 🦉 🦇 🐺 🐗 🐴 🦄 🐝 🐛 🦋 🐌 🐞 🐜 🪲 🪳 🦟 🪰 🪱 🐢 🐍 🦎 🦖 🦕 🐙 🦑 🦐 🦞 🦀 🐡 🐠 🐟 🐬 🐳 🐋 🦈 🐊 🐅 🐆 🦓 🦍 🦧 🦣 🐘 🦛 🦏 🐪 🐫 🦒 🦘 🦬 🐃 🐂 🐄 🐎 🐖 🐏 🐑 🦙 🐐 🦌 🐕 🐩 🦮 🐈 🐓 🦃 🦚 🦜 🦢 🦩 🕊 🐇 🦝 🦨 🦡 🦫 🦦 🦥 🐁 🐀 🦔 🐾 🐉 🐲 🐈‍⬛ 🐕‍🦺 🐻‍❄️ 🐦‍🔥 🪿 🪽 🪼 🪻 🪸 🪷 🪴 🪳 🪲 🪱 🪰 🪮 🪏 🫎 🫍 🫆 🌵 🎄 🌲 🌳 🌴 🌱 🌿 ☘️ 🍀 🎍 🪴 🎋 🍃 🍂 🍁 🪺 🪹 🍄 🐚 🪨 "
-    "🍏 🍎 🍐 🍊 🍋 🍌 🍉 🍇 🍓 🫐 🍈 🍒 🍑 🥭 🍍 🥥 🥝 🍅 🍆 🥑 🥦 🥬 🥒 🌶 🫑 🌽 🥕 🫒 🧄 🧅 🥔 🍠 🥐 🥯 🍞 🥖 🥨 🧀 🥚 🍳 🧈 🥞 🧇 🥓 🥩 🍗 🍖 🌭 🍔 🍟 🍕 🫓 🥪 🥙 🧆 🌮 🌯 🫔 🥗 🥘 🫕 🥫 🍝 🍜 🍲 🍛 🍣 🍱 🥟 🦪 🍤 🍙 🍚 🍘 🍥 🥠 🥮 🍢 🍡 🍧 🍨 🍦 🥧 🧁 🍰 🎂 🍮 🍭 🍬 🍫 🍿 🍩 🍪 🌰 🥜 🫘 🫛 🫚 🫜 🫝 🫞 🫟 🫙 🫗 ☕ 🫖 🍵 🧃 🥤 🧋 🍶 🍺 🍻 🥂 🍷 🥃 🍸 🍹 🧉 🍾 🧊 🥄 🍴 🍽 🥣 🥡 🥢 🧂 🍋‍🟩 🍄‍🟫 "
-    "🌍 🌎 🌐 🗺 🧭 🏔 ⛰ 🌋 🗻 🏕 🏖 🏜 🏝 🏞 🏟 🏛 🏗 🧱 🪵 🛖 🏘 🏚 🏠 🏡 🏢 🏣 🏤 🏥 🏦 🏨 🏩 🏪 🏫 🏬 🏭 🏯 🏰 💒 🗼 🗽 ⛪ 🕌 🛕 🕍 ⛩ 🕋 ⛲ ⛺ 🌁 🌃 🏙 🌄 🌅 🌆 🌇 🌉 ♨️ 🎠 🛝 🎡 🎢 💈 🎪 🚂 🚃 🚄 🚅 🚆 🚇 🚈 🚉 🚊 🚝 🚞 🚋 🚌 🚍 🚐 🚑 🚒 🚓 🚔 🚕 🚖 🚗 🚘 🚙 🛻 🚚 🚛 🚜 🏎 🏍 🛵 🦽 🦼 🛺 🚲 🛴 🛹 🛼 🚏 ⛽ 🛢 🚨 🚥 🚦 🛑 🚧 ⚓ 🛟 ⛵ 🛶 🚤 🛳 ⛴ 🛥 🚢 ✈️ 🛩 🛫 🛬 🪂 💺 🚁 🚟 🚠 🚡 🚀 🛸 🛎 🧳 ⌛ ⏳ ⌚ ⏰ ⏱ ⏲ 🕰 🕛 🕐 🕑 🕒 🕓 🕔 🕕 🕖 🕗 🕘 🕙 🕚 🌑 🌒 🌓 🌔 🌕 🌖 🌗 🌘 🌙 🌚 🌛 🌜 🌡 ☀️ 🌝 🌞 🪐 ⭐ 🌟 🌠 🌌 ☁️ ⛅ ⛈ 🌤 🌥 🌦 🌧 🌨 🌩 🌪 🌫 🌬 🌀 🌈 🌂 ☂️ ☔ ⛱ ⚡ ❄️ ☃️ ⛄ ☄️ 🔥 💧 🫧 "
-    "⚽ 🏀 🏈 ⚾ 🥎 🎾 🏐 🏉 🥏 🎱 🪀 🏓 🏸 🏒 🏑 🥍 🏏 🪃 🥅 ⛳ 🪁 🏹 🎣 🤿 🥊 🥋 🎽 🛷 ⛸ 🥌 🎿 🏋️ 🤼 🤸 ⛹️ 🤺 🤾 🧘 🏊 🤽 🚣 🧗 🚵 🚴 🏆 🥇 🥈 🥉 🏅 🎖 🏵 🎗 🎫 🎟 🎭 🩰 🎨 🎬 🎤 🎧 🎼 🎹 🥁 🪘 🎷 🎺 🎸 🪕 🎻 🎲 🧩 ♟ 🎯 🎮 🎰 🎳 🪩 🪭 🪇 🪈 🪉 "
-    "📱 📲 💻 ⌨️ 🖥 🖨 🖱 🖲 🕹 🗜 💽 💾 💿 📀 📼 📷 📸 📹 🎥 📽 🎞 📞 ☎️ 📟 📠 📺 📻 🎙 🎚 🎛 📡 🔋 🪫 🔌 💡 🔦 🕯 🪔 🧯 💸 💵 💴 💶 💷 🪙 💰 💳 🧾 💎 ⚖️ 🪜 🔧 🔨 ⚒ 🛠 ⛏ 🪓 🪚 🔩 ⚙️ 🪤 🧲 🔫 💣 🧨 🔪 🗡 ⚔️ 🛡 🚬 ⚰️ 🪦 ⚱️ 🏺 🔮 📿 🧿 🪬 🪪 ⚗️ 🔭 🔬 🕳 🩹 🩺 🩻 🩼 💊 💉 🧬 🦠 🧫 🧪 🧹 🪠 🧺 🧻 🚽 🚰 🚿 🛁 🛀 🧼 🪥 🪒 🧽 🪣 🧴 🔑 🗝 🚪 🪑 🛋 🛏 🛌 🧸 🪆 🖼 🪞 🪟 🛍 🛒 🎁 🎈 🎏 🎀 🪄 🪅 🎉 🎊 🧧 ✉️ 📩 📨 📧 💌 📥 📤 📦 🏷 🪧 📪 📫 📬 📭 📮 📯 📜 📃 📄 📑 📊 📈 📉 🗒 🗓 📆 📅 🗑 📇 🔒 🔓 🔏 🔐 🔍 🔎 📋 📌 📍 📎 🖇 ✂️ 🗂 🗃 🗄 🗳 🗞 📰 📓 📒 📕 📗 📘 📙 📚 📖 🔗 ⛓️ ⛓️‍💥 🖊 🖋 ✒️ 📝 🖍 🖌 📐 📏 "
-    "🧡 ❤️ 💛 💚 💙 💜 🖤 🤍 🤎 🩷 🩵 🩶 💔 ❤️‍🔥 ❤️‍🩹 ❣️ 💕 💞 💓 💗 💖 💘 💝 💟 ☮️ ✝️ ☪️ 🕉 ☸️ ✡️ 🔯 🕎 ☯️ ☦️ 🛐 ⛎ ♈ ♉ ♊ ♋ ♌ ♍ ♎ ♏ ♐ ♑ ♒ ♓ 🆔 ⚛️ 🉑 ☢️ ☣️ 📴 📳 🈶 🈚 🈸 🈺 🈷️ ✴️ 🆚 💮 🉐 ㊙️ ㊗️ 🈴 🈵 🈹 🈲 🅰️ 🅱️ 🆎 🅾️ 🆑 🆘 ❌ ⭕ 🛑 ⛔ 📛 🚫 💯 💢 ♨️ 🚷 🚯 🚳 🚱 🔞 📵 🚭 ❗ ❕ ❓ ❔ ‼️ ⁉️ 🔱 ⚜️ 〽️ ⚠️ 🚸 🔰 ♻️ 🈯 💹 ❇️ ✳️ ✔️ ☑️ ✖️ ➕ ➖ ➗ ♾️ 💱 💲 ©️ ®️ ™️ #️⃣ *️⃣ 0️⃣ 1️⃣ 2️⃣ 3️⃣ 4️⃣ 5️⃣ 6️⃣ 7️⃣ 8️⃣ 9️⃣ 🔟 🔠 🔡 🔢 🔣 🔤 ⏩ ⏪ ⏫ ⏬ ◀️ ▶️ 🔼 🔽 ➡️ ⬅️ ⬆️ ⬇️ ↗️ ↘️ ↙️ ↖️ ↕️ ↔️ ↪️ ↩️ ⤴️ ⤵️ 🔄 🔃 🔀 🔁 🔂 🔙 🔚 🔛 🔜 🔝 ⏯️ ⏭️ ⏮️ ⏹️ ⏺️ ⏏️ 🎦 🔆 🔅 📶 🛜 ⚕️ 🚮 🟥 🟧 🟨 🟩 🟦 🟪 🟫 ⬛ ⬜ ◼️ ◻️ ▪︎ ▫︎ ◾ ◽ 🔶 🔷 🔸 🔹 🔺 🔻 💠 🔘 🔳 🔲 ♠️ ♥️ ♦️ ♣️ 🃏 🀄 🎴 🔈 🔇 📢 📣 🔔 🔕 🎵 🎶 "
-    "🏳️ 🏴 🏴‍☠️ 🏁 🚩 🏳️‍🌈 🏳️‍⚧️ 🇺🇳 🇦🇨 🇦🇩 🇦🇪 🇦🇫 🇦🇬 🇦🇮 🇦🇱 🇦🇲 🇦🇴 🇦🇶 🇦🇷 🇦🇸 🇦🇹 🇦🇺 🇦🇼 🇦🇽 🇦🇿 🇧🇦 🇧🇧 🇧🇩 🇧🇪 🇧🇫 🇧🇬 🇧🇭 🇧🇮 🇧🇯 🇧🇱 🇧🇲 🇧🇳 🇧🇴 🇧🇶 🇧🇷 🇧🇸 🇧🇹 🇧🇻 🇧🇼 🇧🇾 🇧🇿 🇨🇦 🇨🇨 🇨🇩 🇨🇫 🇨🇬 🇨🇭 🇨🇮 🇨🇰 🇨🇱 🇨🇲 🇨🇳 🇨🇴 🇨🇵 🇨🇷 🇨🇺 🇨🇻 🇨🇼 🇨🇽 🇨🇾 🇨🇿 🇩🇪 🇩🇬 🇩🇯 🇩🇰 🇩🇲 🇩🇴 🇩🇿 🇪🇦 🇪🇨 🇪🇪 🇪🇬 🇪🇭 🇪🇷 🇪🇸 🇪🇹 🇪🇺 🇫🇮 🇫🇯 🇫🇰 🇫🇲 🇫🇴 🇫🇷 🇬🇦 🇬🇧 🇬🇩 🇬🇪 🇬🇫 🇬🇬 🇬🇭 🇬🇮 🇬🇱 🇬🇲 🇬🇳 🇬🇵 🇬🇶 🇬🇷 🇬🇸 🇬🇹 🇬🇺 🇬🇼 🇬🇾 🇭🇰 🇭🇲 🇭🇳 🇭🇷 🇭🇹 🇭🇺 🇮🇨 🇮🇩 🇮🇪 🇮🇱 🇮🇲 🇮🇳 🇮🇴 🇮🇶 🇮🇷 🇮🇸 🇮🇹 🇯🇪 🇯🇲 🇯🇴 🇯🇵 🇰🇪 🇰🇬 🇰🇭 🇰🇮 🇰🇲 🇰🇳 🇰🇵 🇰🇷 🇰🇼 🇰🇾 🇰🇿 🇱🇦 🇱🇧 🇱🇨 🇱🇮 🇱🇰 🇱🇷 🇱🇸 🇱🇹 🇱🇺 🇱🇻 🇱🇾 🇲🇦 🇲🇨 🇲🇩 🇲🇪 🇲🇫 🇲🇬 🇲🇭 🇲🇰 🇲🇱 🇲🇲 🇲🇳 🇲🇴 🇲🇵 🇲🇶 🇲🇷 🇲🇸 🇲🇹 🇲🇺 🇲🇻 🇲🇼 🇲🇽 🇲🇾 🇲🇿 🇳🇦 🇳🇨 🇳🇪 🇳🇫 🇳🇬 🇳🇮 🇳🇱 🇳🇴 🇳🇵 🇳🇷 🇳🇺 🇳🇿 🇴🇲 🇵🇦 🇵🇪 🇵🇫 🇵🇬 🇵🇭 🇵🇰 🇵🇱 🇵🇲 🇵🇳 🇵🇷 🇵🇸 🇵🇹 🇵🇼 🇵🇾 🇶🇦 🇷🇪 🇷🇴 🇷🇸 🇷🇺 🇷🇼 🇸🇦 🇸🇧 🇸🇨 🇸🇩 🇸🇪 🇸🇬 🇸🇭 🇸🇮 🇸🇯 🇸🇰 🇸🇱 🇸🇲 🇸🇳 🇸🇴 🇸🇷 🇸🇸 🇸🇹 🇸🇻 🇸🇽 🇸🇾 🇸🇿 🇹🇦 🇹🇨 🇹🇩 🇹🇫 🇹🇬 🇹🇭 🇹🇯 🇹🇰 🇹🇱 🇹🇲 🇹🇳 🇹🇴 🇹🇷 🇹🇹 🇹🇻 🇹🇼 🇹🇿 🇺🇦 🇺🇬 🇺🇲 🇺🇳 🇺🇸 🇺🇾 🇺🇿 🇻🇦 🇻🇨 🇻🇪 🇻🇬 🇻🇮 🇻🇳 🇻🇺 🇼🇫 🇼🇸 🇽🇰 🇾🇪 🇾🇹 🇿🇦 🇿🇲 🇿🇼"
-)
-
-NC_EXTRA_SETS = {
+SETS = {
+    "f1": ["🤡", "🥸", "😶‍🌫️", "🫠", "🥴", "🤑", "😈", "👿", "😵‍💫", "🤧", "🥲", "😬", "🫡", "🧑‍💻", "🧐"],
+    "f2": ["🎋", "🎍", "🪴", "🎑", "🌾", "🍀", "🌴", "🪦", "🌵", "🎄", "🍄", "🍃", "🌿", "🍁"],
+    "f3": ["🍕", "🍔", "🌮", "🍜", "🍣", "🍩", "🧁", "🍰", "🧋", "🥞", "🫔", "🥙", "🧆", "🥗", "🫕"],
+    "f4": ["🏗️", "🏚️", "🏠", "🏡", "🏢", "🏣", "🏤", "🏥", "🏦", "🏧", "🏨", "🏩", "🏪", "🏫", "🏬"],
+    "f5": ["⚽", "🏀", "🏈", "⚾", "🎾", "🏐", "🥏", "🎱", "🏑", "🏒", "🥍", "🏸", "🥊", "🪃"],
+    "f6": ["🎸", "🎹", "🎺", "🎻", "🥁", "🪕", "🎷", "🪗", "🎙️", "🎚️", "🎛️", "📻", "🪘", "🪈", "🎼"],
+    "f7": ["🚂", "🛳️", "🏎️", "🚁", "🛻", "🚡", "🛶", "🚤", "🚠", "🛺", "🚜", "🏍️", "🛵", "🚲", "🛴"],
+    "n1": ["🔥", "💥", "⚡", "🌪️", "🌈", "☄️", "💫", "🌊", "❄️", "🌸", "💀", "☠️", "👺", "🔱", "⚜️", "🌟", "✨", "💢", "💤", "💨", "💦", "🌀", "🌙"],
+    "n2": ["🌑", "🌒", "🌓", "🌔", "🌕", "🌖", "🌗", "🌘", "☁️", "🌨️", "🌧️", "🌩️", "⛈️", "🌦️", "🌥️", "⛅", "🌤️", "☀️"],
+    "n3": ["🛑", "🚧", "🚨", "⛽", "🛢️", "⚓", "📫", "📪", "📬", "📭", "📧", "💌", "✉️", "📨", "📩", "📥", "📤"],
+    "n4": ["📒", "📔", "📕", "📓", "📗", "📘", "📙", "🖌️", "🖍️", "🖊️", "🖋️", "✒️", "✏️"],
+    "n5": ["🕛", "🕧", "🕐", "🕜", "🕑", "🕝", "🕒", "🕞", "🕓", "🕟", "🕔", "🕠", "🕕", "🕡", "🕖", "🕢", "🕣", "🕘", "🕤", "🕙", "🕥", "🕚", "🕦"],
+    "n6": ["❤️", "🧡", "💛", "💚", "💙", "💜", "🤎", "🖤", "🤍", "🩷", "🩵", "🩶", "♥️"],
+    "n7": ["💟", "⚛️", "🛐", "🕉️", "☸️", "☮️", "☯️", "☪️", "🪯", "✝️", "☦️", "✡️", "🔯", "🕎", "🆔", "♈", "♉", "♊", "♋", "♌", "♍", "♎", "♏", "♐", "♑", "♒", "♓", "⛎"],
+    "n8": ["💐", "🌹", "🥀", "🌺", "🌷", "🪷", "🌸", "💮", "🏵️", "🪻", "🌻", "🌼", "🍂", "🍁", "🍄", "🌾", "🌿", "🌱", "🍃", "☘️", "🍀", "🌵", "🌴", "🪾", "🌳", "🌲"],
+    "n9": ["🦅", "🕊️", "🦢", "🪿", "🦆", "🐦‍🔥", "🦃", "⚽", "⚾", "🥎", "🏀", "🏐", "🏈", "🏉"],
+    "n10": ["🦈", "🐬", "🐋", "🐳", "🐟", "🐠", "🐡", "🦐", "🦞", "🦀", "🦑", "🐙", "🪼", "🦪", "🪸", "🫧"],
+    "n11": ["🚀", "✈️", "🛫", "🛬", "🛩️", "🕋", "🏙️", "🌆", "🌇", "🌃", "🌉", "🌁", "🗾", "🗺️"],
+    "n12": ["🔮", "🧿", "🪬", "📿", "🏺", "⚱️", "⚰️", "🪦", "🚬", "💣", "🪤", "📜", "⚔️", "🗡️", "🛡️", "🗝️", "🔑", "🔐", "🔏", "🔒", "🔓"],
+    "n13": ["🪓", "🪝", "🧲", "🗜️", "🔩", "🪛", "🪚", "🔧", "🔨", "🛠️", "⚒️", "⛏️", "🪏", "⚙️", "⛓️‍💥", "🔗", "⛓️", "📎", "🖇️", "✂️", "📏", "📐"],
+    "n14": ["◼️", "◾", "▪️", "🔳", "🔲", "◻️", "◽", "▫️", "🔴", "🟠", "🟡", "🟢", "🔵", "🟣", "🟤", "⚫", "⚪"],
+    "nc1": ["😀", "😃", "😄", "😁", "😆", "😅", "😂", "🤣", "😊", "😇", "🙂", "🙃"],
+    "nc2": ["😉", "😌", "😍", "🥰", "😘", "😗", "😙", "😚", "😋", "😛", "😝", "😜"],
+    "nc3": ["🤪", "😎", "🥸", "🤓", "🧐", "🤯", "🥳", "😏", "😒", "😞", "😔", "😟"],
+    "nc4": ["😕", "🙁", "☹️", "😣", "😖", "😫", "😩", "🥺", "😢", "😭", "😤", "😠"],
+    "nc5": ["😡", "🤬", "🤯", "😳", "🥵", "🥶", "😱", "😨", "😰", "😥", "😓", "🤗"],
+    "nc6": ["🤔", "🫣", "🤭", "🤫", "🤥", "😶", "🫥", "😐", "🫤", "😑", "😬", "🫨"],
+    "nc7": ["🙄", "😯", "😦", "😧", "😮", "😲", "🥱", "😴", "🤤", "😪", "😵", "🤐"],
+    "nc8": ["🥴", "😷", "🤒", "🤕", "🤢", "🤮", "🤧", "😇", "🥳", "🥸", "😈", "👿"],
+    "nc9": ["👹", "👺", "🤡", "💩", "👻", "💀", "☠️", "👽", "👾", "🤖", "🎃", "😺"],
+    "nc10": ["😸", "😹", "😻", "😼", "😽", "🙀", "😿", "😾", "👋", "🤚", "🖐️", "✋"],
+    "nc11": ["🖖", "👌", "🤌", "🤏", "✌️", "🤞", "🫰", "🤟", "🤘", "🤙", "🫵", "🫲"],
+    "nc12": ["🫳", "👈", "👉", "👆", "🖕", "👇", "☝️", "👍", "👎", "✊", "👊", "🤛"],
+    "nc13": ["🤜", "👏", "🙌", "🫶", "👐", "🤲", "🤝", "🙏", "✍️", "💅", "🤳", "💪"],
+    "nc14": ["🦾", "🦿", "🦵", "🦶", "👂", "🦻", "👃", "🧠", "🫀", "🫁", "🦷", "🦴"],
+    "nc15": ["👀", "👁️", "👅", "👄", "🫦", "👶", "🧒", "👦", "👧", "🧑", "👨", "👩"],
+    "nc16": ["🧔", "👨‍🦰", "👩‍🦰", "👨‍🦱", "👩‍🦱", "👨‍🦳", "👩‍🦳", "👨‍🦲", "👩‍🦲", "🧑‍🦰", "🧑‍🦱", "🧑‍🦳"],
+    "nc17": ["🧑‍🦲", "👱", "👱‍♀️", "🧓", "👴", "👵", "🙍", "🙍‍♂️", "🙍‍♀️", "🙎", "🙎‍♂️", "🙎‍♀️"],
+    "nc18": ["🙅", "🙅‍♂️", "🙅‍♀️", "🙆", "🙆‍♂️", "🙆‍♀️", "💁", "💁‍♂️", "💁‍♀️", "🙋", "🙋‍♂️", "🙋‍♀️"],
+    "nc19": ["🧏", "🧏‍♂️", "🧏‍♀️", "🙇", "🙇‍♂️", "🙇‍♀️", "🤦", "🤦‍♂️", "🤦‍♀️", "🤷", "🤷‍♂️", "🤷‍♀️"],
+    "nc20": ["👮", "👮‍♂️", "👮‍♀️", "🕵️", "🕵️‍♂️", "🕵️‍♀️", "💂", "💂‍♂️", "💂‍♀️", "🥷", "👷", "👷‍♂️"],
+    "nc21": ["👷‍♀️", "👨‍⚕️", "👩‍⚕️", "👨‍🎓", "👩‍🎓", "👨‍🏫", "👩‍🏫", "👨‍⚖️", "👩‍⚖️", "👨‍🌾", "👩‍🌾", "👨‍🍳"],
+    "nc22": ["👩‍🍳", "👨‍🔧", "👩‍🔧", "👨‍🏭", "👩‍🏭", "👨‍💼", "👩‍💼", "👨‍🔬", "👩‍🔬", "👨‍💻", "👩‍💻", "👨‍🎤"],
+    "nc23": ["👩‍🎤", "👨‍🎨", "👩‍🎨", "👨‍✈️", "👩‍✈️", "👨‍🚀", "👩‍🚀", "👨‍🚒", "👩‍🚒", "👮", "🕵️", "💂"],
+    "nc24": ["👷", "🤴", "👸", "👳", "👳‍♂️", "👳‍♀️", "🧕", "👲", "🧔‍♀️", "🤵", "🤵‍♂️", "🤵‍♀️"],
+    "nc25": ["👰", "👰‍♂️", "👰‍♀️", "🤰", "🫃", "🫄", "🤱", "👼", "🎅", "🤶", "🦸", "🦸‍♂️"],
+    "nc26": ["🦸‍♀️", "🦹", "🦹‍♂️", "🦹‍♀️", "🧙", "🧙‍♂️", "🧙‍♀️", "🧚", "🧚‍♂️", "🧚‍♀️", "🧛", "🧛‍♂️"],
+    "nc27": ["🧛‍♀️", "🧜", "🧜‍♂️", "🧜‍♀️", "🧝", "🧝‍♂️", "🧝‍♀️", "🧞", "🧞‍♂️", "🧞‍♀️", "🧟", "🧟‍♂️"],
+    "nc28": ["🧟‍♀️", "💆", "💆‍♂️", "💆‍♀️", "💇", "💇‍♂️", "💇‍♀️", "🚶", "🚶‍♂️", "🚶‍♀️", "🏃", "🏃‍♂️"],
+    "nc29": ["🏃‍♀️", "💃", "🕺", "🕴️", "👯", "👯‍♂️", "👯‍♀️", "🧖", "🧖‍♂️", "🧖‍♀️", "🧗", "🧗‍♂️"],
+    "nc30": ["🧗‍♀️", "🏇", "🏂", "🏌️", "🏌️‍♂️", "🏌️‍♀️", "🏄", "🏄‍♂️", "🏄‍♀️", "🚣", "🚣‍♂️", "🚣‍♀️"],
+    "nc31": ["🏊", "🏊‍♂️", "🏊‍♀️", "⛹️", "⛹️‍♂️", "⛹️‍♀️", "🏋️", "🏋️‍♂️", "🏋️‍♀️", "🚴", "🚴‍♂️", "🚴‍♀️"],
+    "nc32": ["🚵", "🚵‍♂️", "🚵‍♀️", "🤸", "🤸‍♂️", "🤸‍♀️", "🤼", "🤼‍♂️", "🤼‍♀️", "🤽", "🤽‍♂️", "🤽‍♀️"],
+    "nc33": ["🤾", "🤾‍♂️", "🤾‍♀️", "🤺", "🤹", "🤹‍♂️", "🤹‍♀️", "🧘", "🧘‍♂️", "🧘‍♀️", "🛀", "🛌"],
+    "nc34": ["🧑‍🤝‍🧑", "👭", "👫", "👬", "💏", "👩‍❤️‍💋‍👨", "👨‍❤️‍💋‍👨", "👩‍❤️‍💋‍👩", "💑", "👩‍❤️‍👨", "👨‍❤️‍👨", "👩‍❤️‍👩"],
+    "nc35": ["👨‍👩‍👦", "👨‍👩‍👧", "👨‍👩‍👧‍👦", "👨‍👩‍👦‍👦", "👨‍👩‍👧‍👧", "👨‍👨‍👦", "👨‍👨‍👧", "👨‍👨‍👧‍👦", "👨‍👨‍👦‍👦", "👨‍👨‍👧‍👧", "👩‍👩‍👦", "👩‍👩‍👧"],
+    "nc36": ["👩‍👩‍👧‍👦", "👩‍👩‍👦‍👦", "👩‍👩‍👧‍👧", "👨‍👦", "👨‍👦‍👦", "👨‍👧", "👨‍👧‍👦", "👨‍👧‍👧", "👩‍👦", "👩‍👦‍👦", "👩‍👧", "👩‍👧‍👦"],
+    "nc37": ["👩‍👧‍👧", "🗣️", "👤", "👥", "🫂", "👣", "🐵", "🐒", "🦍", "🦧", "🐶", "🐕"],
+    "nc38": ["🐩", "🐺", "🦊", "🦝", "🐱", "🐈", "🦁", "🐯", "🐅", "🐆", "🐴", "🐎"],
+    "nc39": ["🦄", "🦓", "🦌", "🐮", "🐂", "🐃", "🐄", "🐷", "🐖", "🐗", "🐽", "🐏"],
+    "nc40": ["🐑", "🐐", "🐪", "🐫", "🦙", "🦒", "🐘", "🦏", "🦛", "🐭", "🐁", "🐀"],
+    "nc41": ["🐹", "🐰", "🐇", "🐿️", "🦫", "🦔", "🦇", "🐻", "🐨", "🐼", "🦥", "🦦"],
+    "nc42": ["🦨", "🦘", "🦡", "🐾", "🦃", "🐔", "🐓", "🐣", "🐤", "🐥", "🐦", "🐧"],
+    "nc43": ["🕊️", "🦅", "🦆", "🦢", "🦉", "🦤", "🪶", "🦩", "🦚", "🦜", "🐸", "🐊"],
+    "nc44": ["🐢", "🦎", "🐍", "🐲", "🐉", "🦕", "🦖", "🐳", "🐋", "🐬", "🦭", "🐟"],
+    "nc45": ["🐠", "🐡", "🦈", "🐙", "🐚", "🪸", "🐌", "🦋", "🐛", "🐜", "🐝", "🪲"],
+    "nc46": ["🐞", "🦗", "🕷️", "🕸️", "🦂", "🦟", "🪳", "🪰", "🪱", "🦠", "💐", "🌸"],
+    "nc47": ["💮", "🪷", "🏵️", "🌹", "🥀", "🌺", "🌻", "🌼", "🌷", "🌱", "🪴", "🌲"],
+    "nc48": ["🌳", "🌴", "🌵", "🌾", "🌿", "☘️", "🍀", "🍁", "🍂", "🍃", "🪹", "🪺"],
+    "nc49": ["🍄", "🍇", "🍈", "🍉", "🍊", "🍋", "🍌", "🍍", "🥭", "🍎", "🍏", "🍐"],
+    "nc50": ["🍑", "🍒", "🍓", "🫐", "🥝", "🍅", "🫒", "🥥", "🥑", "🍆", "🥔", "🥕"],
+    "nc51": ["🌽", "🌶️", "🫑", "🥒", "🥬", "🥦", "🧄", "🧅", "🍄", "🥜", "🫘", "🌰"],
+    "nc52": ["🍞", "🥐", "🥖", "🫓", "🥨", "🥯", "🥞", "🧇", "🧀", "🍖", "🍗", "🥩"],
+    "nc53": ["🥓", "🍔", "🍟", "🍕", "🌭", "🥪", "🌮", "🌯", "🫔", "🥙", "🧆", "🥚"],
+    "nc54": ["🍳", "🥘", "🍲", "🫕", "🥣", "🥗", "🍿", "🧈", "🧂", "🥫", "🍝", "🍜"],
+    "nc55": ["🍠", "🍢", "🍣", "🍤", "🍥", "🥮", "🍡", "🥟", "🥠", "🥡", "🦪", "🍦"],
+    "nc56": ["🍧", "🍨", "🍩", "🍪", "🎂", "🍰", "🧁", "🥧", "🍫", "🍬", "🍭", "🍮"],
+    "nc57": ["🍯", "🍼", "🥛", "☕", "🫖", "🍵", "🍶", "🍾", "🍷", "🍸", "🍹", "🍺"],
+    "nc58": ["🍻", "🥂", "🥃", "🥤", "🧋", "🧃", "🧉", "🧊", "🥢", "🍽️", "🍴", "🥄"],
+    "nc59": ["🔪", "🏺", "🌍", "🌎", "🌏", "🌐", "🗺️", "🗾", "🧭", "🏔️", "⛰️", "🌋"],
+    "nc60": ["🗻", "🏕️", "🏖️", "🏜️", "🏝️", "🏞️", "🏟️", "🏛️", "🏗️", "🧱", "🪨", "🪵"],
+    "nc61": ["🛖", "🏘️", "🏚️", "🏠", "🏡", "🏢", "🏣", "🏤", "🏥", "🏦", "🏨", "🏩"],
+    "nc62": ["🏪", "🏫", "🏬", "🏭", "🏯", "🏰", "💒", "🗼", "🗽", "⛪", "🕌", "🛕"],
+    "nc63": ["🕍", "⛩️", "🕋", "⛲", "⛺", "🌁", "🌃", "🏙️", "🌄", "🌅", "🌆", "🌇"],
     "nc64": ["🌉", "♨️", "🎠", "🎡", "🎢", "💈", "🎪", "🚂", "🚃", "🚄", "🚅", "🚆"],
     "nc65": ["🚇", "🚈", "🚉", "🚊", "🚝", "🚞", "🚋", "🚌", "🚍", "🚎", "🚐", "🚑"],
     "nc66": ["🚒", "🚓", "🚔", "🚕", "🚖", "🚗", "🚘", "🚙", "🛻", "🚚", "🚛", "🚜"],
@@ -103,65 +173,34 @@ NC_EXTRA_SETS = {
     "nc100": ["🟡", "🟢", "🔵", "🟣", "🟤", "⚫", "⚪", "🟥", "🟧", "🟨", "🟩", "🟦"],
 }
 
-_EXTRA_POOL = list(dict.fromkeys([e.strip() for e in EXTRA_EMOJIS_RAW.split() if e.strip()] + USER_EXTRA_EMOJIS))
+EXTRA_EMOJIS_RAW = (
+    "😀 😃 😄 😁 😆 😅 😂 🤣 🥲 🥹 😊 😇 🙂 🙃 😉 😌 😍 🥰 😘 😗 😙 😚 😋 😛 😝 😜 🤪 🤨 🧐 🤓 😎 🥸 🤩 🥳 😏 😒 😞 😔 😟 😕 🙁 ☹️ 😣 😖 😫 😩 🥺 😢 😭 😤 😠 😡 🤬 🤯 😳 🥵 🥶 😱 😨 😰 😥 😓 🤗 🤔 🤭 🫢 🫣 🤫 🤥 😶 😐 😑 😬 🙄 😯 😦 😧 😮 😲 🥱 😴 🤤 😪 😵 🤐 🥴 🤢 🤮 🤧 😷 🤒 🤕 🤑 🤠 😈 👿 👹 👺 💀 ☠️ 👻 👽 👾 🤖 💩 😺 😸 😹 😻 😼 😽 🙀 😿 😾 🫨 🫩 🫠 🫡 🫤 🫥 😶‍🌫️ 😮‍💨 😵‍💫 🙂‍↔️ 🙂‍↕️ "
+    "👋 🤚 🖐 ✋ 🖖 👌 🤌 🤏 ✌️ 🤞 🤟 🤘 🤙 👈 👉 👆 👇 👍 👎 ✊ 👊 🤛 🤜 👏 🙌 🫶 👐 🤦 💁 🙋 🙇 🤷 💆 💇 🚶 🏃 💃 🕺 👯 🧖 🧗 🏇 ⛷ 🏂 🏌️ 🏄 🚣 🏊 🚴 🚵 🤸 🤼 🤽 🤾 🤹 💅 🤳 💪 🦵 🦶 👂 🦻 👃 🧠 🫀 🫁 🦷 🦴 👀 👁 👅 👄 💋 🩸 🤝 🫱🏻‍🫲🏼 🫱🏼‍🫲🏽 🫱🏽‍🫲🏾 🫱🏾‍🫲🏿 🫶🏻 🫶🏼 🫶🏽 🫶🏾 🫶🏿 🫂 🏻 🏼 🏽 🏾 🏿 "
+    "👶 👧 🧒 👦 👩 🧑 👨 👵 🧓 👴 👮 🕵️ 💂 🥷 👷 🤴 👸 👳 👲 🧕 🤵 👰 🤰 🫃 🫄 🤱 👼 🎅 🤶 🦸 🦹 🧙 🧚 🧛 🧜 🧝 🧞 🧟 🧌 🧑‍💻 👩‍💻 👨‍💻 🧑‍🔬 👩‍🔬 👨‍🔬 🧑‍🎨 👩‍🎨 👨‍🎨 🧑‍🚀 👩‍🚀 👨‍🚀 🧑‍🚒 👩‍🚒 👨‍🚒 🙋‍♂️ 🙋‍♀️ 🤷‍♂️ 🤷‍♀️ 🤦‍♂️ 🤦‍♀️ 🤦🏿‍♂️ 🤦🏿‍♀️ 🙅‍♂️ 🙅‍♀️ 🙆‍♂️ 🙆‍♀️ 💁‍♂️ 💁‍♀️ 🙇‍♂️ 🙇‍♀️ 🙎‍♂️ 🙎‍♀️ 🙍‍♂️ 🙍‍♀️ 🧖‍♂️ 🧖‍♀️ 🧗‍♂️ 🧗‍♀️ 🏋️‍♂️ 🏋️‍♀️ 🚴‍♂️ 🚴‍♀️ 🚵‍♂️ 🚵‍♀️ 🏃‍♂️ 🏃‍♀️ 🚶‍♂️ 🚶‍♀️ 👨‍👩‍👧 👨‍👩‍👧‍👦 👨‍👩‍👦‍👦 👨‍👩‍👧‍👧 👨‍👨‍👦 👨‍👨‍👧 👨‍👨‍👧‍👦 👨‍👨‍👦‍👦 👨‍👨‍👧‍👧 👩‍👩‍👦 👩‍👩‍👧 👩‍👩‍👧‍👦 👩‍👩‍👦‍👦 👩‍👩‍👧‍👧 👩‍❤️‍👨 👨‍❤️‍👨 👩‍❤️‍👩 👩‍❤️‍💋‍👨 👨‍❤️‍💋‍👨 👩‍❤️‍💋‍👩 "
+    "🐶 🐱 🐭 🐹 🐰 🦊 🐻 🐼 🐨 🐯 🦁 🐮 🐷 🐽 🐸 🐵 🙈 🙉 🙊 🐒 🐔 🐧 🐦 🐤 🐣 🐥 🦆 🦅 🦉 🦇 🐺 🐗 🐴 🦄 🐝 🐛 🦋 🐌 🐞 🐜 🪲 🪳 🦟 🪰 🪱 🐢 🐍 🦎 🦖 🦕 🐙 🦑 🦐 🦞 🦀 🐡 🐠 🐟 🐬 🐳 🐋 🦈 🐊 🐅 🐆 🦓 🦍 🦧 🦣 🐘 🦛 🦏 🐪 🐫 🦒 🦘 🦬 🐃 🐂 🐄 🐎 🐖 🐏 🐑 🦙 🐐 🦌 🐕 🐩 🦮 🐈 🐓 🦃 🦚 🦜 🦢 🦩 🕊 🐇 🦝 🦨 🦡 🦫 🦦 🦥 🐁 🐀 🦔 🐾 🐉 🐲 🐈‍⬛ 🐕‍🦺 🐻‍❄️ 🐦‍🔥 🪿 🪽 🪼 🪻 🪸 🪷 🪴 🪳 🪲 🪱 🪰 🪮 🪏 🫎 🫍 🫆 🌵 🎄 🌲 🌳 🌴 🌱 🌿 ☘️ 🍀 🎍 🪴 🎋 🍃 🍂 🍁 🪺 🪹 🍄 🐚 🪨 "
+    "🍏 🍎 🍐 🍊 🍋 🍌 🍉 🍇 🍓 🫐 🍈 🍒 🍑 🥭 🍍 🥥 🥝 🍅 🍆 🥑 🥦 🥬 🥒 🌶 🫑 🌽 🥕 🫒 🧄 🧅 🥔 🍠 🥐 🥯 🍞 🥖 🥨 🧀 🥚 🍳 🧈 🥞 🧇 🥓 🥩 🍗 🍖 🌭 🍔 🍟 🍕 🫓 🥪 🥙 🧆 🌮 🌯 🫔 🥗 🥘 🫕 🥫 🍝 🍜 🍲 🍛 🍣 🍱 🥟 🦪 🍤 🍙 🍚 🍘 🍥 🥠 🥮 🍢 🍡 🍧 🍨 🍦 🥧 🧁 🍰 🎂 🍮 🍭 🍬 🍫 🍿 🍩 🍪 🌰 🥜 🫘 🫛 🫚 🫜 🫝 🫞 🫟 🫙 🫗 ☕ 🫖 🍵 🧃 🥤 🧋 🍶 🍺 🍻 🥂 🍷 🥃 🍸 🍹 🧉 🍾 🧊 🥄 🍴 🍽 🥣 🥡 🥢 🧂 🍋‍🟩 🍄‍🟫 "
+    "🌍 🌎 🌐 🗺 🧭 🏔 ⛰ 🌋 🗻 🏕 🏖 🏜 🏝 🏞 🏟 🏛 🏗 🧱 🪵 🛖 🏘 🏚 🏠 🏡 🏢 🏣 🏤 🏥 🏦 🏨 🏩 🏪 🏫 🏬 🏭 🏯 🏰 💒 🗼 🗽 ⛪ 🕌 🛕 🕍 ⛩ 🕋 ⛲ ⛺ 🌁 🌃 🏙 🌄 🌅 🌆 🌇 🌉 ♨️ 🎠 🛝 🎡 🎢 💈 🎪 🚂 🚃 🚄 🚅 🚆 🚇 🚈 🚉 🚊 🚝 🚞 🚋 🚌 🚍 🚐 🚑 🚒 🚓 🚔 🚕 🚖 🚗 🚘 🚙 🛻 🚚 🚛 🚜 🏎 🏍 🛵 🦽 🦼 🛺 🚲 🛴 🛹 🛼 🚏 ⛽ 🛢 🚨 🚥 🚦 🛑 🚧 ⚓ 🛟 ⛵ 🛶 🚤 🛳 ⛴ 🛥 🚢 ✈️ 🛩 🛫 🛬 🪂 💺 🚁 🚟 🚠 🚡 🚀 🛸 🛎 🧳 ⌛ ⏳ ⌚ ⏰ ⏱ ⏲ 🕰 🕛 🕐 🕑 🕒 🕓 🕔 🕕 🕖 🕗 🕘 🕙 🕚 🌑 🌒 🌓 🌔 🌕 🌖 🌗 🌘 🌙 🌚 🌛 🌜 🌡 ☀️ 🌝 🌞 🪐 ⭐ 🌟 🌠 🌌 ☁️ ⛅ ⛈ 🌤 🌥 🌦 🌧 🌨 🌩 🌪 🌫 🌬 🌀 🌈 🌂 ☂️ ☔ ⛱ ⚡ ❄️ ☃️ ⛄ ☄️ 🔥 💧 🫧 "
+    "⚽ 🏀 🏈 ⚾ 🥎 🎾 🏐 🏉 🥏 🎱 🪀 🏓 🏸 🏒 🏑 🥍 🏏 🪃 🥅 ⛳ 🪁 🏹 🎣 🤿 🥊 🥋 🎽 🛷 ⛸ 🥌 🎿 🏋️ 🤼 🤸 ⛹️ 🤺 🤾 🧘 🏊 🤽 🚣 🧗 🚵 🚴 🏆 🥇 🥈 🥉 🏅 🎖 🏵 🎗 🎫 🎟 🎭 🩰 🎨 🎬 🎤 🎧 🎼 🎹 🥁 🪘 🎷 🎺 🎸 🪕 🎻 🎲 🧩 ♟ 🎯 🎮 🎰 🎳 🪩 🪭 🪇 🪈 🪉 "
+    "📱 📲 💻 ⌨️ 🖥 🖨 🖱 🖲 🕹 🗜 💽 💾 💿 📀 📼 📷 📸 📹 🎥 📽 🎞 📞 ☎️ 📟 📠 📺 📻 🎙 🎚 🎛 📡 🔋 🪫 🔌 💡 🔦 🕯 🪔 🧯 💸 💵 💴 💶 💷 🪙 💰 💳 🧾 💎 ⚖️ 🪜 🔧 🔨 ⚒ 🛠 ⛏ 🪓 🪚 🔩 ⚙️ 🪤 🧲 🔫 💣 🧨 🔪 🗡 ⚔️ 🛡 🚬 ⚰️ 🪦 ⚱️ 🏺 🔮 📿 🧿 🪬 🪪 ⚗️ 🔭 🔬 🕳 🩹 🩺 🩻 🩼 💊 💉 🧬 🦠 🧫 🧪 🧹 🪠 🧺 🧻 🚽 🚰 🚿 🛁 🛀 🧼 🪥 🪒 🧽 🪣 🧴 🔑 🗝 🚪 🪑 🛋 🛏 🛌 🧸 🪆 🖼 🪞 🪟 🛍 🛒 🎁 🎈 🎏 🎀 🪄 🪅 🎉 🎊 🧧 ✉️ 📩 📨 📧 💌 📥 📤 📦 🏷 🪧 📪 📫 📬 📭 📮 📯 📜 📃 📄 📑 📊 📈 📉 🗒 🗓 📆 📅 🗑 📇 🔒 🔓 🔏 🔐 🔍 🔎 📋 📌 📍 📎 🖇 ✂️ 🗂 🗃 🗄 🗳 🗞 📰 📓 📒 📕 📗 📘 📙 📚 📖 🔗 ⛓️ ⛓️‍💥 🖊 🖋 ✒️ 📝 🖍 🖌 📐 📏 "
+    "🧡 ❤️ 💛 💚 💙 💜 🖤 🤍 🤎 🩷 🩵 🩶 💔 ❤️‍🔥 ❤️‍🩹 ❣️ 💕 💞 💓 💗 💖 💘 💝 💟 ☮️ ✝️ ☪️ 🕉 ☸️ ✡️ 🔯 🕎 ☯️ ☦️ 🛐 ⛎ ♈ ♉ ♊ ♋ ♌ ♍ ♎ ♏ ♐ ♑ ♒ ♓ 🆔 ⚛️ 🉑 ☢️ ☣️ 📴 📳 🈶 🈚 🈸 🈺 🈷️ ✴️ 🆚 💮 🉐 ㊙️ ㊗️ 🈴 🈵 🈹 🈲 🅰️ 🅱️ 🆎 🅾️ 🆑 🆘 ❌ ⭕ 🛑 ⛔ 📛 🚫 💯 💢 ♨️ 🚷 🚯 🚳 🚱 🔞 📵 🚭 ❗ ❕ ❓ ❔ ‼️ ⁉️ 🔱 ⚜️ 〽️ ⚠️ 🚸 🔰 ♻️ 🈯 💹 ❇️ ✳️ ✔️ ☑️ ✖️ ➕ ➖ ➗ ♾️ 💱 💲 ©️ ®️ ™️ #️⃣ *️⃣ 0️⃣ 1️⃣ 2️⃣ 3️⃣ 4️⃣ 5️⃣ 6️⃣ 7️⃣ 8️⃣ 9️⃣ 🔟 🔠 🔡 🔢 🔣 🔤 ⏩ ⏪ ⏫ ⏬ ◀️ ▶️ 🔼 🔽 ➡️ ⬅️ ⬆️ ⬇️ ↗️ ↘️ ↙️ ↖️ ↕️ ↔️ ↪️ ↩️ ⤴️ ⤵️ 🔄 🔃 🔀 🔁 🔂 🔙 🔚 🔛 🔜 🔝 ⏯️ ⏭️ ⏮️ ⏹️ ⏺️ ⏏️ 🎦 🔆 🔅 📶 🛜 ⚕️ 🚮 🟥 🟧 🟨 🟩 🟦 🟪 🟫 ⬛ ⬜ ◼️ ◻️ ▪︎ ▫︎ ◾ ◽ 🔶 🔷 🔸 🔹 🔺 🔻 💠 🔘 🔳 🔲 ♠️ ♥️ ♦️ ♣️ 🃏 🀄 🎴 🔈 🔇 📢 📣 🔔 🔕 🎵 🎶 "
+    "🏳️ 🏴 🏴‍☠️ 🏁 🚩 🏳️‍🌈 🏳️‍⚧️ 🇺🇳 🇦🇨 🇦🇩 🇦🇪 🇦🇫 🇦🇬 🇦🇮 🇦🇱 🇦🇲 🇦🇴 🇦🇶 🇦🇷 🇦🇸 🇦🇹 🇦🇺 🇦🇼 🇦🇽 🇦🇿 🇧🇦 🇧🇧 🇧🇩 🇧🇪 🇧🇫 🇧🇬 🇧🇭 🇧🇮 🇧🇯 🇧🇱 🇧🇲 🇧🇳 🇧🇴 🇧🇶 🇧🇷 🇧🇸 🇧🇹 🇧🇻 🇧🇼 🇧🇾 🇧🇿 🇨🇦 🇨🇨 🇨🇩 🇨🇫 🇨🇬 🇨🇭 🇨🇮 🇨🇰 🇨🇱 🇨🇲 🇨🇳 🇨🇴 🇨🇵 🇨🇷 🇨🇺 🇨🇻 🇨🇼 🇨🇽 🇨🇾 🇨🇿 🇩🇪 🇩🇬 🇩🇯 🇩🇰 🇩🇲 🇩🇴 🇩🇿 🇪🇦 🇪🇨 🇪🇪 🇪🇬 🇪🇭 🇪🇷 🇪🇸 🇪🇹 🇪🇺 🇫🇮 🇫🇯 🇫🇰 🇫🇲 🇫🇴 🇫🇷 🇬🇦 🇬🇧 🇬🇩 🇬🇪 🇬🇫 🇬🇬 🇬🇭 🇬🇮 🇬🇱 🇬🇲 🇬🇳 🇬🇵 🇬🇶 🇬🇷 🇬🇸 🇬🇹 🇬🇺 🇬🇼 🇬🇾 🇭🇰 🇭🇲 🇭🇳 🇭🇷 🇭🇹 🇭🇺 🇮🇨 🇮🇩 🇮🇪 🇮🇱 🇮🇲 🇮🇳 🇮🇴 🇮🇶 🇮🇷 🇮🇸 🇮🇹 🇯🇪 🇯🇲 🇯🇴 🇯🇵 🇰🇪 🇰🇬 🇰🇭 🇰🇮 🇰🇲 🇰🇳 🇰🇵 🇰🇷 🇰🇼 🇰🇾 🇰🇿 🇱🇦 🇱🇧 🇱🇨 🇱🇮 🇱🇰 🇱🇷 🇱🇸 🇱🇹 🇱🇺 🇱🇻 🇱🇾 🇲🇦 🇲🇨 🇲🇩 🇲🇪 🇲🇫 🇲🇬 🇲🇭 🇲🇰 🇲🇱 🇲🇲 🇲🇳 🇲🇴 🇲🇵 🇲🇶 🇲🇷 🇲🇸 🇲🇹 🇲🇺 🇲🇻 🇲🇼 🇲🇽 🇲🇾 🇲🇿 🇳🇦 🇳🇨 🇳🇪 🇳🇫 🇳🇬 🇳🇮 🇳🇱 🇳🇴 🇳🇵 🇳🇷 🇳🇺 🇳🇿 🇴🇲 🇵🇦 🇵🇪 🇵🇫 🇵🇬 🇵🇭 🇵🇰 🇵🇱 🇵🇲 🇵🇳 🇵🇷 🇵🇸 🇵🇹 🇵🇼 🇵🇾 🇶🇦 🇷🇪 🇷🇴 🇷🇸 🇷🇺 🇷🇼 🇸🇦 🇸🇧 🇸🇨 🇸🇩 🇸🇪 🇸🇬 🇸🇭 🇸🇮 🇸🇯 🇸🇰 🇸🇱 🇸🇲 🇸🇳 🇸🇴 🇸🇷 🇸🇸 🇸🇹 🇸🇻 🇸🇽 🇸🇾 🇸🇿 🇹🇦 🇹🇨 🇹🇩 🇹🇫 🇹🇬 🇹🇭 🇹🇯 🇹🇰 🇹🇱 🇹🇲 🇹🇳 🇹🇴 🇹🇷 🇹🇹 🇹🇻 🇹🇼 🇹🇿 🇺🇦 🇺🇬 🇺🇲 🇺🇳 🇺🇸 🇺🇾 🇺🇿 🇻🇦 🇻🇨 🇻🇪 🇻🇬 🇻🇮 🇻🇳 🇻🇺 🇼🇫 🇼🇸 🇽🇰 🇾🇪 🇾🇹 🇿🇦 🇿🇲 🇿🇼"
+)
 
-SETS = {
-    "f1": ["🤡", "🥸", "😶‍🌫️", "🫠", "🥴", "🤑", "😈", "👿", "😵‍💫", "🤧", "🥲", "😬", "🫡", "🧑‍💻", "🧐"],
-    "f2": ["🎋", "🎍", "🪴", "🎑", "🌾", "🍀", "🌴", "🪦", "🌵", "🎄", "🍄", "🍃", "🌿", "🍁"],
-    "f3": ["🍕", "🍔", "🌮", "🍜", "🍣", "🍩", "🧁", "🍰", "🧋", "🥞", "🫔", "🥙", "🧆", "🥗", "🫕"],
-    "f4": ["🏗️", "🏚️", "🏠", "🏡", "🏢", "🏣", "🏤", "🏥", "🏦", "🏧", "🏨", "🏩", "🏪", "🏫", "🏬"],
-    "f5": ["⚽", "🏀", "🏈", "⚾", "🎾", "🏐", "🥏", "🎱", "🏑", "🏒", "🥍", "🏸", "🥊", "🪃"],
-    "f6": ["🎸", "🎹", "🎺", "🎻", "🥁", "🪕", "🎷", "🪗", "🎙️", "🎚️", "🎛️", "📻", "🪘", "🪈", "🎼"],
-    "f7": ["🚂", "🛳️", "🏎️", "🚁", "🛻", "🚡", "🛶", "🚤", "🚠", "🛺", "🚜", "🏍️", "🛵", "🚲", "🛴"],
-    "nc1": list(dict.fromkeys(["😀", "😃", "😄", "😁", "😆", "😅", "😂", "🤣", "😊", "😇", "🙂", "🙃", *_EXTRA_POOL])),
-    **NC_EXTRA_SETS,
-}
-ALL_EMOJIS = list(dict.fromkeys([e for arr in SETS.values() for e in arr] + _EXTRA_POOL))
+EXTRA_EMOJIS = [tok for tok in EXTRA_EMOJIS_RAW.split() if tok.strip()]
 
-FONT_MAPS = {
-    "double": str.maketrans(
-        "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789",
-        "𝔸𝔹ℂ𝔻𝔼𝔽𝔾ℍ𝕀𝕁𝕂𝕃𝕄ℕ𝕆ℙℚℝ𝕊𝕋𝕌𝕍𝕎𝕏𝕐ℤ𝕒𝕓𝕔𝕕𝕖𝕗𝕘𝕙𝕚𝕛𝕜𝕝𝕞𝕟𝕠𝕡𝕢𝕣𝕤𝕥𝕦𝕧𝕨𝕩𝕪𝕫𝟘𝟙𝟚𝟛𝟜𝟝𝟞𝟟𝟠𝟡",
-    ),
-    "mono": str.maketrans(
-        "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789",
-        "𝙰𝙱𝙲𝙳𝙴𝙵𝙶𝙷𝙸𝙹𝙺𝙻𝙼𝙽𝙾𝙿𝚀𝚁𝚂𝚃𝚄𝚅𝚆𝚇𝚈𝚉𝚊𝚋𝚌𝚍𝚎𝚏𝚐𝚑𝚒𝚓𝚔𝚕𝚖𝚗𝚘𝚙𝚚𝚛𝚜𝚝𝚞𝚟𝚠𝚡𝚢𝚣𝟶𝟷𝟸𝟹𝟺𝟻𝟼𝟽𝟾𝟿",
-    ),
-    "script": str.maketrans(
-        "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz",
-        "𝒜𝐵𝒞𝒟𝐸𝐹𝒢𝐻𝐼𝒥𝒦𝐿𝑀𝒩𝒪𝒫𝒬𝑅𝒮𝒯𝒰𝒱𝒲𝒳𝒴𝒵𝒶𝒷𝒸𝒹𝑒𝒻𝑔𝒽𝒾𝒿𝓀𝓁𝓂𝓃𝑜𝓅𝓆𝓇𝓈𝓉𝓊𝓋𝓌𝓍𝓎𝓏",
-    ),
-    "square": str.maketrans(
-        "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789",
-        "ＡＢＣＤＥＦＧＨＩＪＫＬＭＮＯＰＱＲＳＴＵＶＷＸＹＺａｂｃｄｅｆｇｈｉｊｋｌｍｎｏｐｑｒｓｔｕｖｗｘｙｚ０１２３４５６７８９",
-    ),
-    "dark": str.maketrans(
-        "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789",
-        "𝗔𝗕𝗖𝗗𝗘𝗙𝗚𝗛𝗜𝗝𝗞𝗟𝗠𝗡𝗢𝗣𝗤𝗥𝗦𝗧𝗨𝗩𝗪𝗫𝗬𝗭𝗮𝗯𝗰𝗱𝗲𝗳𝗴𝗵𝗶𝗷𝗸𝗹𝗺𝗻𝗼𝗽𝗾𝗿𝘀𝘁𝘂𝘃𝘄𝘅𝘆𝘇𝟬𝟭𝟮𝟯𝟰𝟱𝟲𝟳𝟴𝟵",
-    ),
-    "style": str.maketrans(
-        "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz",
-        "𝐀𝐁𝐂𝐃𝐄𝐅𝐆𝐇𝐈𝐉𝐊𝐋𝐌𝐍𝐎𝐏𝐐𝐑𝐒𝐓𝐔𝐕𝐖𝐗𝐘𝐙ᴀʙᴄᴅᴇғɢʜɪᴊᴋʟᴍɴᴏᴘǫʀsᴛᴜᴠᴡxʏᴢ",
-    ),
-}
+_seen_emojis = set()
+ALL_EMOJIS = []
+for _em in [e for arr in SETS.values() for e in arr] + EXTRA_EMOJIS + USER_EXTRA_EMOJIS:
+    if _em not in _seen_emojis:
+        _seen_emojis.add(_em)
+        ALL_EMOJIS.append(_em)
 
-def apply_font(text: str, font_name: str) -> str:
-    key = (font_name or "").lower().strip()
-    table = FONT_MAPS.get(key)
-    return text.translate(table) if table else text
-
-def format_font_check(pfx: str, sample: str = "LIONX") -> str:
-    return (
-        f"🎨 𝐀𝐕𝐀𝐈𝐋𝐀𝐁𝐋𝐄 𝐅𝐎𝐍𝐓𝐒 (Name Change Check)\n"
-        f"• double → {apply_font(sample, 'double')}\n"
-        f"• mono   → {apply_font(sample, 'mono')}\n"
-        f"• script → {apply_font(sample, 'script')}\n"
-        f"• square → {apply_font(sample, 'square')}\n"
-        f"• dark   → {apply_font(sample, 'dark')}\n"
-        f"• style  → {apply_font(sample, 'style')}\n\n"
-        f"Usage: {pfx}tne <font> nc1 <text> <ms>\n"
-        f"Example: {pfx}tne mono nc1 {sample} 1500"
-    )
+TG_REACTIONS = [
+    "👍", "👎", "❤", "🔥", "🥰", "👏", "😁", "🤔", "🤯", "😱", "🤬", "😢", "🎉", "🤩", "🤮", "💩",
+    "🙏", "👌", "🕊", "🤡", "🥱", "🥴", "😍", "🐳", "❤‍🔥", "🌚", "🌭", "💯", "🤣", "⚡", "🏆", "🍓",
+    "🍾", "💋", "😎", "👾", "🫡", "🧑‍💻", "👀", "🎃", "🙈", "😇", "😨", "🤝", "✍", "🤗", "🎅", "🎄",
+    "☃", "💅", "🤪", "🗿", "🆒", "💘", "❤‍🩹", "😡", "💔", "🤨", "😐", "🖕", "😈", "🤓", "👻", "👨‍💻",
+]
 
 WAR_STYLES = [
     "〘{T}〙 ⚡ 『💙』",
@@ -205,7 +244,6 @@ SAVED_PIC = str(state_data.get("pic", ""))
 SAVED_DESC = str(state_data.get("desc", ""))
 
 START_TIME = time.monotonic()
-last_ping_2m = None
 last_ping_3m = None
 last_ping_5m = None
 auto_react_chats: set[str] = set()
@@ -214,6 +252,7 @@ target_map: dict[str, set[str]] = {}
 reply_all_map: dict[str, str] = {}
 fleet_bots: list[dict] = []
 emoji_cursor = 0
+react_cursor = 0
 USER_SELF_ID: int | None = None
 USER_CLIENT: TelegramClient | None = None
 MAIN_BOT_ONLINE = False
@@ -244,6 +283,20 @@ def next_emoji() -> str:
     em = ALL_EMOJIS[emoji_cursor % len(ALL_EMOJIS)]
     emoji_cursor += 1
     return em
+
+def next_react_emoji() -> str:
+    global react_cursor
+    em = TG_REACTIONS[react_cursor % len(TG_REACTIONS)]
+    react_cursor += 1
+    return em
+
+def format_fonts_list() -> str:
+    keys = sorted(SETS.keys(), key=lambda k: (0 if k.startswith("f") else (1 if k.startswith("n") else 2), int(re.sub(r"\D+", "", k) or "0")))
+    lines = []
+    for k in keys:
+        sample = " ".join(SETS[k][:6])
+        lines.append(f"• {k} ({len(SETS[k])}): {sample}")
+    return "🔤 𝐅𝐎𝐍𝐓 / 𝐍𝐂 𝐒𝐄𝐓𝐒\n" + "\n".join(lines[:45]) + (f"\n... total {len(keys)} sets (use .fonts all for full list)" if len(keys) > 45 else "")
 
 def is_authorized(uid) -> bool:
     if uid is None:
@@ -294,26 +347,25 @@ def format_menu(mode_label: str = "HYBRID") -> str:
     bots = paired_bots_list()
     bot_count = len(bots)
     p = prefix
-    react_state = "All-NC Cycle" if auto_react_chats else "Idle"
+    react_state = "Paired Dynamic Cycle" if auto_react_chats else "Idle"
     return (
         f"🐧 ⚡ 𝐋𝐈𝐍𝐔𝐗 𝐌𝐀𝐒𝐓𝐄𝐑 𝐌𝐄𝐍𝐔 ⚡ 🐧\n"
         f"┣━ 🎛️ Prefix: {p}   🤖 Bots: {bot_count}   ⚙️ Tasks: {len(tasks)}\n"
-        f"┗━ 📡 Ping: 2m/3m/5m  🎭 React: {react_state} ({mode_label} • {up}s)\n"
-        f"• {prefix}pre <pfx> | {prefix}admin | {prefix}ownerid <id> (reply) | {prefix}owners | {prefix}delowner <id> | {prefix}wipe | {prefix}globalstop\n"
+        f"┗━ 📡 Ping: 3m/5m  🎭 React: {react_state} ({mode_label} • {up}s)\n"
         f"════════════════════════════════════\n\n"
         f"👑 𝟎𝟏. 𝐀𝐂𝐂𝐄𝐒𝐒 & 𝐅𝐋𝐄𝐄𝐓\n"
-        f"▫️ @  ▫️ {p}admin  ▫️ {p}unadmin  ▫️ {p}sub  ▫️ {p}unsub\n"
-        f"▫️ {p}addbot <tok>  ▫️ {p}bots  ▫️ {p}invitegc <gc|link> @u1 @u2...\n"
+        f"▫️ @  ▫️ {p}admin  ▫️ {p}unadmin  ▫️ {p}ownerid <id>  ▫️ {p}owners  ▫️ {p}delowner <id>\n"
+        f"▫️ {p}sub  ▫️ {p}unsub  ▫️ {p}addbot <tok>  ▫️ {p}bots  ▫️ {p}invitegc <gc|link> @u1 @u2...\n"
         f"▫️ {p}pre <pfx>  ▫️ {p}on  ▫️ {p}off  ▫️ global <cmd>\n\n"
         f"📊 𝟎𝟐. 𝐌𝐎𝐍𝐈𝐓𝐎𝐑 & 𝐒𝐘𝐒𝐓𝐄𝐌\n"
         f"▫️ {p}ping  ▫️ {p}status  ▫️ {p}sping  ▫️ {p}sys\n"
         f"▫️ {p}runtime  ▫️ {p}restart\n\n"
-        f"🏷️ 𝟎𝟑. 𝐍𝐀𝐌𝐄 𝐀𝐑𝐒𝐄𝐍𝐀𝐋, 𝐅𝐎𝐍𝐓𝐒 & 𝐂𝐘𝐂𝐋𝐄𝐒\n"
-        f"▫️ {p}fonts / {p}fontcheck [txt]  ▫️ {p}nc1 <txt>  ▫️ {p}nc64..{p}nc100 <txt>  ▫️ {p}unc\n"
-        f"▫️ {p}f1..{p}f7 <txt>  ▫️ {p}fstop  ▫️ {p}allnc <txt>  ▫️ {p}stopallnc\n"
-        f"▫️ {p}name <txt>  ▫️ {p}stopname  ▫️ {p}speed <f1-f7> <ms>\n"
+        f"🏷️ 𝟎𝟑. 𝐍𝐀𝐌𝐄 𝐀𝐑𝐒𝐄𝐍𝐀𝐋 & 𝐂𝐘𝐂𝐋𝐄𝐒\n"
+        f"▫️ {p}f1..{p}f7 <txt>  ▫️ {p}n1..{p}n14 <txt>  ▫️ {p}nc1..{p}nc100 <txt>  ▫️ {p}fonts\n"
+        f"▫️ {p}fstop  ▫️ {p}allnc <txt>  ▫️ {p}stopallnc\n"
+        f"▫️ {p}name <txt>  ▫️ {p}stopname  ▫️ {p}speed <font> <ms> [txt]\n"
         f"▫️ {p}nc <txt>  ▫️ {p}stopnc  ▫️ {p}conemo <txt>  ▫️ {p}ncemo <txt>\n"
-        f"▫️ {p}tne <font> nc1 <txt> <ms>  ▫️ {p}untne\n\n"
+        f"▫️ {p}unc  ▫️ {p}tne <font> <nc#> <txt> <ms>  ▫️ {p}untne\n\n"
         f"💣 𝟎𝟒. 𝐒𝐏𝐀𝐌 & 𝐃𝐓𝐗\n"
         f"▫️ {p}spam <txt|target> [ms]  ▫️ {p}stopspam\n"
         f"▫️ {p}spamfast [ms] <txt>  ▫️ {p}stopspamfast\n"
@@ -339,6 +391,134 @@ def format_menu(mode_label: str = "HYBRID") -> str:
         f"▫️ {p}playsong <name>\n"
         f"▫️ {p}wipe  ▫️ {p}killall  ▫️ {p}globalstop"
     )
+
+# ==================== FAST EXACT YOUTUBE -> VOICE NOTE ====================
+def _norm_tokens(s: str) -> set[str]:
+    return set(re.findall(r"[a-z0-9\u0900-\u097f]+", s.lower()))
+
+def _score_candidate(query: str, entry: dict) -> float:
+    title = str(entry.get("title") or "")
+    uploader = str(entry.get("uploader") or entry.get("channel") or "")
+    duration = float(entry.get("duration") or 0)
+    q_low = query.lower().strip()
+    t_low = title.lower()
+
+    score = 0.0
+    if q_low == t_low:
+        score += 120.0
+    elif q_low in t_low:
+        score += 65.0
+
+    q_toks = _norm_tokens(query)
+    t_toks = _norm_tokens(f"{title} {uploader}")
+    if q_toks:
+        overlap = len(q_toks & t_toks) / len(q_toks)
+        score += overlap * 50.0
+
+    bad_words = ("remix", "slowed", "reverb", "8d", "nightcore", "cover", "karaoke", "mashup", "shorts", "status")
+    for bw in bad_words:
+        if bw in t_low and bw not in q_low:
+            score -= 35.0
+
+    if any(k in t_low for k in ("official audio", "topic", "official video", "lyrics")):
+        score += 15.0
+
+    if 30 <= duration <= 600:
+        score += 10.0
+    elif duration > 900:
+        score -= 20.0
+    return score
+
+async def _run_cmd(*args: str, timeout: int = 90) -> tuple[int, str, str]:
+    proc = await asyncio.create_subprocess_exec(
+        *args,
+        stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.PIPE,
+    )
+    try:
+        out, err = await asyncio.wait_for(proc.communicate(), timeout=timeout)
+        return proc.returncode, out.decode("utf-8", "ignore"), err.decode("utf-8", "ignore")
+    except asyncio.TimeoutError:
+        proc.kill()
+        await proc.communicate()
+        return 124, "", "timeout"
+
+async def fetch_exact_song_voice(query: str, progress_cb=None) -> tuple[Path | None, str, str]:
+    yt_dlp = shutil.which("yt-dlp")
+    ffmpeg = shutil.which("ffmpeg")
+    if not yt_dlp:
+        return None, "", "yt-dlp installed nahi hai (requirements.txt mein yt-dlp add karein)."
+
+    query = query.strip()
+    if not query:
+        return None, "", "Gaane ka naam likho: .playsong <song name>"
+
+    if progress_cb:
+        await progress_cb(f"🔎 Searching {progress_bar(1, 4)}...")
+
+    if re.match(r"^https?://", query):
+        best_url = query
+        best_title = query
+    else:
+        rc, out, err = await _run_cmd(
+            yt_dlp, "--dump-single-json", "--flat-playlist", "--no-warnings", f"ytsearch6:{query}", timeout=25
+        )
+        if rc != 0 or not out:
+            return None, "", f"Search fail hua: {err.strip()[:180] or 'no result'}"
+        try:
+            data = json.loads(out)
+        except Exception:
+            return None, "", "Search response parse nahi ho paya."
+        entries = data.get("entries") or []
+        if not entries:
+            return None, "", "Koi exact song nahi mila."
+        best = max(entries, key=lambda e: _score_candidate(query, e))
+        best_url = best.get("webpage_url") or best.get("url") or f"https://www.youtube.com/watch?v={best.get('id')}"
+        best_title = best.get("title") or query
+
+    safe_key = re.sub(r"[^a-zA-Z0-9_-]+", "_", f"{query}_{best_title}".lower())[:80]
+    cached_ogg = MEDIA_DIR / f"{safe_key}.ogg"
+    if cached_ogg.exists() and cached_ogg.stat().st_size > 1024:
+        if progress_cb:
+            await progress_cb(f"⚡ Cache hit {progress_bar(4, 4)}")
+        return cached_ogg, best_title, ""
+
+    if progress_cb:
+        await progress_cb(f"⬇️ Downloading {progress_bar(2, 4)} • {best_title[:45]}")
+
+    tmp_dir = Path(tempfile.mkdtemp(prefix="song_", dir=str(MEDIA_DIR)))
+    raw_template = str(tmp_dir / "track.%(ext)s")
+
+    rc, _, err = await _run_cmd(
+        yt_dlp, "-f", "bestaudio[ext=webm]/bestaudio[ext=m4a]/bestaudio/best",
+        "--no-playlist", "--no-warnings", "-o", raw_template, best_url, timeout=75
+    )
+    if rc != 0:
+        shutil.rmtree(tmp_dir, ignore_errors=True)
+        return None, best_title, f"Download fail: {err.strip()[:180]}"
+
+    downloaded = next((p for p in tmp_dir.iterdir() if p.is_file()), None)
+    if not downloaded:
+        shutil.rmtree(tmp_dir, ignore_errors=True)
+        return None, best_title, "Audio file nahi mili."
+
+    if progress_cb:
+        await progress_cb(f"🎛️ Encoding OGG {progress_bar(3, 4)}...")
+
+    if ffmpeg:
+        rc, _, err = await _run_cmd(
+            ffmpeg, "-y", "-i", str(downloaded), "-vn", "-c:a", "libopus", "-b:a", "64k",
+            "-vbr", "on", "-application", "audio", str(cached_ogg), timeout=60
+        )
+        shutil.rmtree(tmp_dir, ignore_errors=True)
+        if rc != 0 or not cached_ogg.exists():
+            return None, best_title, f"Voice convert fail: {err.strip()[:180]}"
+        return cached_ogg, best_title, ""
+
+    fallback_ogg = MEDIA_DIR / f"{safe_key}{downloaded.suffix}"
+    shutil.move(str(downloaded), str(fallback_ogg))
+    shutil.rmtree(tmp_dir, ignore_errors=True)
+    return fallback_ogg, best_title, ""
 
 # ==================== BOT API ENGINE ====================
 class TgBotEngine:
@@ -390,6 +570,19 @@ class TgBotEngine:
             body["reply_to_message_id"] = reply_to
         return await self.call("sendMessage", body)
 
+    async def send_voice(self, chat_id, file_path: Path, caption: str = "", reply_to: int | None = None):
+        if not self.session:
+            return None
+        form = FormData()
+        form.add_field("chat_id", str(chat_id))
+        if reply_to:
+            form.add_field("reply_to_message_id", str(reply_to))
+        if caption:
+            form.add_field("caption", caption[:1024])
+        form.add_field("voice", file_path.read_bytes(), filename=file_path.name, content_type="audio/ogg")
+        async with self.session.post(f"{self.api}/sendVoice", data=form) as resp:
+            return await resp.json(content_type=None)
+
     async def set_title(self, chat_id, title: str):
         return await self.call("setChatTitle", {"chat_id": chat_id, "title": title[:128]})
 
@@ -407,6 +600,51 @@ class TgBotEngine:
             },
         )
 
+async def bulk_invite_usernames(target_chat: str, usernames: list[str], progress_cb=None) -> str:
+    if USER_CLIENT is None:
+        return "❌ Userbot online nahi hai (TG_SESSION set karein)."
+    clean_users = [u.lstrip("@").strip() for u in usernames if u.strip()]
+    if not clean_users:
+        return "❌ Kam se kam ek @username do."
+
+    entity = None
+    try:
+        m = re.search(r"(?:t\.me/\+|joinchat/)([A-Za-z0-9_-]+)", target_chat)
+        if m:
+            res = await USER_CLIENT(ImportChatInviteRequest(m.group(1)))
+            entity = res.chats[0] if res.chats else None
+        elif re.fullmatch(r"-?\d+", target_chat):
+            entity = await USER_CLIENT.get_entity(int(target_chat))
+        else:
+            entity = await USER_CLIENT.get_entity(target_chat)
+    except Exception as e:
+        return f"❌ GC resolve fail: {e}"
+
+    ok_list, fail_list = [], []
+    total = len(clean_users)
+    for idx, uname in enumerate(clean_users, start=1):
+        try:
+            user_ent = await USER_CLIENT.get_entity(uname)
+            try:
+                await USER_CLIENT(InviteToChannelRequest(entity, [user_ent]))
+            except TypeError:
+                await USER_CLIENT(AddChatUserRequest(entity.id, user_ent, fwd_limit=5))
+            ok_list.append(f"@{uname}")
+        except FloodWaitError as e:
+            fail_list.append(f"@{uname} (flood {e.seconds}s)")
+            await asyncio.sleep(min(e.seconds + 1, 10))
+        except Exception as e:
+            fail_list.append(f"@{uname} ({str(e)[:40]})")
+        if progress_cb and (idx == total or idx % 2 == 0):
+            await progress_cb(f"👥 Inviting {progress_bar(idx, total)} ({idx}/{total})")
+        await asyncio.sleep(0.8)
+
+    return (
+        f"✅ Done {progress_bar(total, total)}\n"
+        f"Added ({len(ok_list)}): {', '.join(ok_list) or 'none'}\n"
+        f"Failed ({len(fail_list)}): {', '.join(fail_list) or 'none'}"
+    )
+
 async def execute_command(
     cmd: str,
     args: list[str],
@@ -419,6 +657,7 @@ async def execute_command(
     chat_type: str,
     send_fn,
     edit_fn=None,
+    voice_fn=None,
     set_title_fn=None,
     set_desc_fn=None,
     delete_fn=None,
@@ -434,6 +673,31 @@ async def execute_command(
         owners.add(str(uid))
         persist_users()
         await send_fn(f"👑 Owner granted: {uid} {progress_bar(1, 1)}", msg_id)
+        return
+    elif cmd == "ownerid" and is_owner_only(uid):
+        target_id = args[0] if (args and args[0].isdigit()) else reply_uid
+        if not target_id:
+            await send_fn(f"⚠️ Usage: {prefix}ownerid <user_id> (ya reply karke)", msg_id)
+            return
+        owners.add(str(target_id))
+        persist_users()
+        await send_fn(f"🔗 Owner paired: {target_id}\nTotal owners: {len(owners)}", msg_id)
+        return
+    elif cmd == "owners" and is_authorized(uid):
+        owner_list = ", ".join(sorted(owners)) if owners else "none"
+        await send_fn(f"👑 Paired Owners ({len(owners)}): {owner_list}", msg_id)
+        return
+    elif cmd == "delowner" and is_owner_only(uid):
+        target_id = args[0] if (args and args[0].isdigit()) else reply_uid
+        if not target_id:
+            await send_fn(f"⚠️ Usage: {prefix}delowner <user_id> (ya reply karke)", msg_id)
+            return
+        if str(target_id) == DEFAULT_OWNER_ID:
+            await send_fn(f"⚠️ Primary OWNER_ID ({DEFAULT_OWNER_ID}) remove nahi ho sakta.", msg_id)
+            return
+        owners.discard(str(target_id))
+        persist_users()
+        await send_fn(f"🗑️ Owner removed: {target_id}", msg_id)
         return
 
     if cmd == "on" and is_owner_only(uid):
@@ -454,8 +718,13 @@ async def execute_command(
 
     if cmd in ("menu", "help", "start", "linux"):
         await send_fn(format_menu(mode_label), msg_id)
-    elif cmd in ("fonts", "fontlist", "fontcheck", "font"):
-        await send_fn(format_font_check(prefix, rest or "LIONX"), msg_id)
+    elif cmd in ("fonts", "fontlist", "ncfonts"):
+        if args and args[0].lower() == "all":
+            keys = sorted(SETS.keys(), key=lambda k: (0 if k.startswith("f") else (1 if k.startswith("n") else 2), int(re.sub(r"\D+", "", k) or "0")))
+            text_out = "🔤 ALL FONTS / NC SETS:\n" + ", ".join(keys)
+            await send_fn(text_out, msg_id)
+        else:
+            await send_fn(format_fonts_list(), msg_id)
     elif cmd in ("@", "fleet"):
         bots = paired_bots_list()
         body = "\n".join(f"• {b}" for b in bots) if bots else "• Koi bot paired nahi hai"
@@ -466,127 +735,373 @@ async def execute_command(
         rtt = int((time.monotonic() - t0) * 1000)
         if edit_fn and sent:
             await edit_fn(sent, f"⚡ PING: {rtt}ms | Tasks: {len(tasks)} {progress_bar(2, 2)}")
-                elif cmd == "ownerid":
-        target_id = None
-        if args and args[0].isdigit():
-            target_id = args[0]
-        elif reply and reply.get("from") and reply["from"].get("id") is not None:
-            target_id = str(reply["from"]["id"])
-        if not target_id:
-            await engine.send(chat_id, f"⚠️ Usage: {prefix}ownerid <user_id> (ya reply karke)", msg_id)
-            return
-        owners.add(target_id)
-        save_json(USERS_FILE, {"owners": sorted(owners)})
-        await engine.send(chat_id, f"🔗 Owner paired: {target_id}\nTotal owners: {len(owners)}", msg_id)
-    elif cmd == "owners":
-        owner_list = ", ".join(sorted(owners)) if owners else "none"
-        await engine.send(chat_id, f"👑 Paired Owners ({len(owners)}): {owner_list}", msg_id)
-    elif cmd == "delowner":
-        target_id = None
-        if args and args[0].isdigit():
-            target_id = args[0]
-        elif reply and reply.get("from") and reply["from"].get("id") is not None:
-            target_id = str(reply["from"]["id"])
-        if not target_id:
-            await engine.send(chat_id, f"⚠️ Usage: {prefix}delowner <user_id> (ya reply karke)", msg_id)
-            return
-        if target_id == DEFAULT_OWNER_ID:
-            await engine.send(chat_id, f"⚠️ Primary OWNER_ID ({DEFAULT_OWNER_ID}) remove nahi ho sakta.", msg_id)
-            return
-        owners.discard(target_id)
-        save_json(USERS_FILE, {"owners": sorted(owners)})
-        await engine.send(chat_id, f"🗑️ Owner removed: {target_id}", msg_id)
-        elif cmd == "ownerid":
-            target_id = None
-            if args and args[0].isdigit():
-                target_id = args[0]
-            elif msg.is_reply:
-                rep = await msg.get_reply_message()
-                if rep and rep.sender_id is not None:
-                    target_id = str(rep.sender_id)
-            if not target_id:
-                await safe_send(chat_id, f"⚠️ Usage: {prefix}ownerid <user_id> (ya reply karke)", reply_to=msg.id)
-                return
-            owners.add(target_id)
-            save_json(USERS_FILE, {"owners": sorted(owners)})
-            await safe_send(chat_id, f"🔗 Owner paired: {target_id}\nTotal owners: {len(owners)}", reply_to=msg.id)
-        elif cmd == "owners":
-            owner_list = ", ".join(sorted(owners)) if owners else "none"
-            await safe_send(chat_id, f"👑 Paired Owners ({len(owners)}): {owner_list}", reply_to=msg.id)
-        elif cmd == "delowner":
-            target_id = None
-            if args and args[0].isdigit():
-                target_id = args[0]
-            elif msg.is_reply:
-                rep = await msg.get_reply_message()
-                if rep and rep.sender_id is not None:
-                    target_id = str(rep.sender_id)
-            if not target_id:
-                await safe_send(chat_id, f"⚠️ Usage: {prefix}delowner <user_id> (ya reply karke)", reply_to=msg.id)
-                return
-            if target_id == DEFAULT_OWNER_ID:
-                await safe_send(chat_id, f"⚠️ Primary OWNER_ID ({DEFAULT_OWNER_ID}) remove nahi ho sakta.", reply_to=msg.id)
-                return
-            owners.discard(target_id)
-            save_json(USERS_FILE, {"owners": sorted(owners)})
-            await safe_send(chat_id, f"🗑️ Owner removed: {target_id}", reply_to=msg.id)
-
     elif cmd in ("status", "sping"):
         up = int(time.monotonic() - START_TIME)
-        await send_fn(
-            f"🖥️ URL: {SELF_URL}\nUp: {up}s\n2m: {last_ping_2m}\n3m: {last_ping_3m}\n5m: {last_ping_5m}",
-            msg_id,
-        )
+        await send_fn(f"🖥️ URL: {SELF_URL}\nUp: {up}s\n3m: {last_ping_3m}\n5m: {last_ping_5m}", msg_id)
+    elif cmd in ("sys", "runtime"):
+        import platform
+        up = int(time.monotonic() - START_TIME)
+        await send_fn(f"⚙️ {platform.system()} {platform.release()} | Py {platform.python_version()} | Up {up}s | Tasks {len(tasks)}", msg_id)
+    elif cmd == "restart" and is_owner_only(uid):
+        await send_fn(f"♻️ Restarting {progress_bar(1, 1)}...", msg_id)
+        os._exit(0)
     elif cmd == "pre" and args and is_owner_only(uid):
         prefix = args[0]
         save_json(PREFIX_FILE, {"prefix": prefix})
         await send_fn(f"✅ Prefix: {prefix} {progress_bar(1, 1)}", msg_id)
+    elif cmd == "unadmin" and is_owner_only(uid):
+        target = reply_uid or (args[0] if args else None)
+        if target:
+            owners.discard(str(target))
+            persist_users()
+            await send_fn(f"🗑️ Removed admin: {target} {progress_bar(1, 1)}", msg_id)
+    elif cmd == "sub" and is_owner_only(uid):
+        target = reply_uid or (args[0] if args else None)
+        if target:
+            subs.add(str(target))
+            persist_users()
+            await send_fn(f"➕ Sub added: {target} {progress_bar(1, 1)}", msg_id)
+    elif cmd == "unsub" and is_owner_only(uid):
+        target = reply_uid or (args[0] if args else None)
+        if target:
+            subs.discard(str(target))
+            persist_users()
+            await send_fn(f"➖ Sub removed: {target} {progress_bar(1, 1)}", msg_id)
+    elif cmd == "addbot" and args and is_owner_only(uid):
+        tok = args[0].strip()
+        st = await send_fn(f"🤖 Pairing bot {progress_bar(1, 2)}...", msg_id)
+        if ":" in tok and tok != "0000":
+            eng = TgBotEngine(tok)
+            if await eng.start():
+                fleet_bots.append({"token": tok, "id": eng.bot_id, "username": eng.username})
+                asyncio.create_task(poll_updates(eng))
+                msg_txt = f"🤖 Paired: @{eng.username} {progress_bar(2, 2)}"
+            else:
+                msg_txt = "❌ Invalid token"
+        else:
+            msg_txt = "⚠️ Valid bot token do"
+        if edit_fn and st:
+            await edit_fn(st, msg_txt)
+        else:
+            await send_fn(msg_txt, msg_id)
+    elif cmd == "bots":
+        bots = paired_bots_list()
+        await send_fn(f"🤖 Total: {len(bots)}\n" + "\n".join(f"• {b}" for b in bots), msg_id)
+    elif cmd in ("invitegc", "addmany") and is_owner_only(uid):
+        if len(args) < 2:
+            await send_fn("👥 Usage: .invitegc <gc_id|link|@gc> @bot1 @bot2 ...", msg_id)
+            return
+        target_gc = args[0]
+        usernames = re.findall(r"@?[A-Za-z0-9_]{3,}", " ".join(args[1:]))
+        st = await send_fn(f"👥 Starting invite {progress_bar(0, len(usernames))}...", msg_id)
+        async def prog(txt):
+            if edit_fn and st:
+                await edit_fn(st, txt)
+        report = await bulk_invite_usernames(target_gc, usernames, prog)
+        if edit_fn and st:
+            await edit_fn(st, report)
+        else:
+            await send_fn(report, msg_id)
+    elif cmd == "global" and rest and is_owner_only(uid):
+        await send_fn(f"🌐 Global: {rest} {progress_bar(1, 1)}", msg_id)
+
+    elif cmd == "playsong":
+        query = rest.strip()
+        if not query:
+            await send_fn("🎵 Usage: .playsong <song name>", msg_id)
+            return
+        status_msg = await send_fn(f"🔎 Exact match: {query} {progress_bar(0, 4)}", msg_id)
+        async def prog(txt):
+            if edit_fn and status_msg:
+                await edit_fn(status_msg, txt)
+        ogg_path, title, err = await fetch_exact_song_voice(query, prog)
+        if not ogg_path:
+            if edit_fn and status_msg:
+                await edit_fn(status_msg, f"❌ {err}")
+            else:
+                await send_fn(f"❌ {err}", msg_id)
+            return
+        if voice_fn:
+            res = await voice_fn(ogg_path, f"🎙️ {title}", msg_id)
+            if res is not None:
+                if edit_fn and status_msg:
+                    await edit_fn(status_msg, f"✅ Sent: {title} {progress_bar(4, 4)}")
+            else:
+                await send_fn(f"⚠️ Voice send failed for: {title}", msg_id)
+        else:
+            await send_fn(f"🎵 Found: {title} (voice sender unavailable)", msg_id)
+
     elif cmd in SETS and rest and set_title_fn:
         emojis = SETS[cmd]
         async def nc_loop():
             i = 0
             while True:
-                await set_title_fn(f"{rest} {emojis[i % len(emojis)]}")
+                em = emojis[i % len(emojis)] if i % 2 == 0 else next_emoji()
+                await set_title_fn(f"{rest} {em}")
                 i += 1
                 await asyncio.sleep(1.5)
-        spawn_loop(f"{chat_id}:{cmd}", nc_loop())
-        await send_fn(f"⚡ {cmd.upper()} ON ({len(emojis)} emojis) {progress_bar(1, 1)}", msg_id)
+        spawn_loop(f"{chat_id}:nc", nc_loop())
+        await send_fn(f"⚡ {cmd.upper()} ON {progress_bar(1, 1)}", msg_id)
     elif cmd == "allnc" and rest and set_title_fn:
         async def allnc_loop():
-            i = 0
             while True:
-                await set_title_fn(f"{rest} {ALL_EMOJIS[i % len(ALL_EMOJIS)]}")
-                i += 1
+                await set_title_fn(f"{rest} {next_emoji()}")
                 await asyncio.sleep(1.5)
         spawn_loop(f"{chat_id}:allnc", allnc_loop())
-        await send_fn(f"⚡ ALLNC ON ({len(ALL_EMOJIS)} emojis) {progress_bar(1, 1)}", msg_id)
-    elif cmd in ("stopnc", "unc", "fstop"):
-        stop_chat_tasks(chat_id)
-        await send_fn(f"🛑 STOPPED {progress_bar(1, 1)}", msg_id)
+        await send_fn(f"⚡ ALLNC ON {progress_bar(1, 1)}", msg_id)
+    elif cmd == "stopallnc":
+        stop_chat_tasks(chat_id, "allnc")
+        await send_fn(f"🛑 ALLNC OFF {progress_bar(1, 1)}", msg_id)
+    elif cmd == "name" and rest and set_title_fn:
+        await set_title_fn(rest)
+        await send_fn(f"✅ Name updated {progress_bar(1, 1)}", msg_id)
+    elif cmd == "stopname":
+        stop_chat_tasks(chat_id, "nc")
+        await send_fn(f"🛑 Name cycle stopped {progress_bar(1, 1)}", msg_id)
+    elif cmd == "speed" and len(args) >= 2 and args[0] in SETS and set_title_fn:
+        delay = max(int(args[1]) / 1000.0, 0.5) if args[1].isdigit() else 1.5
+        emojis = SETS[args[0]]
+        txt = " ".join(args[2:]) or "SPEED"
+        async def spd_loop():
+            i = 0
+            while True:
+                em = emojis[i % len(emojis)] if i % 2 == 0 else next_emoji()
+                await set_title_fn(f"{txt} {em}")
+                i += 1
+                await asyncio.sleep(delay)
+        spawn_loop(f"{chat_id}:speed", spd_loop())
+        await send_fn(f"⚡ Speed {args[0]} ({delay}s) {progress_bar(1, 1)}", msg_id)
+    elif cmd in ("nc", "conemo", "ncemo") and rest and set_title_fn:
+        async def cyc_loop():
+            while True:
+                await set_title_fn(f"{rest} {next_emoji()}")
+                await asyncio.sleep(1.5)
+        spawn_loop(f"{chat_id}:{cmd}", cyc_loop())
+        await send_fn(f"⚡ {cmd.upper()} ON {progress_bar(1, 1)}", msg_id)
+    elif cmd in ("stopnc", "stopconemo", "stopncemo", "unc"):
+        for sfx in ("nc", "conemo", "ncemo"):
+            stop_chat_tasks(chat_id, sfx)
+        for k in [k for k in list(tasks.keys()) if k.startswith(f"{chat_id}:nc")]:
+            t = tasks.pop(k, None)
+            if t and not t.done():
+                t.cancel()
+        await send_fn(f"🛑 Cycle stopped {progress_bar(1, 1)}", msg_id)
     elif cmd == "tne" and len(args) >= 3 and set_title_fn:
-        font_tag = args[0].lower()
-        if font_tag not in FONT_MAPS:
-            await send_fn(format_font_check(prefix, " ".join(args[1:]) or "LIONX"), msg_id)
-            return
+        font_tag = args[0]
+        pool = SETS.get(font_tag, ALL_EMOJIS)
         delay = max(int(args[-1]) / 1000.0, 0.6) if args[-1].isdigit() else 1.5
         txt = " ".join(args[1:-1]) if args[-1].isdigit() else " ".join(args[1:])
-        styled_txt = apply_font(txt, font_tag)
-        pool = SETS["nc1"] or ALL_EMOJIS
         async def tne_loop():
             i = 0
             while True:
-                await set_title_fn(f"{styled_txt} {pool[i % len(pool)]}")
+                em = pool[i % len(pool)] if i % 2 == 0 else next_emoji()
+                await set_title_fn(f"[{font_tag}] {txt} {em}")
                 i += 1
                 await asyncio.sleep(delay)
         spawn_loop(f"{chat_id}:tne", tne_loop())
-        await send_fn(f"⚡ TNE ({font_tag}) ON {progress_bar(1, 1)}", msg_id)
+        await send_fn(f"⚡ TNE ON {progress_bar(1, 1)}", msg_id)
+    elif cmd == "untne":
+        stop_chat_tasks(chat_id, "tne")
+        await send_fn(f"🛑 TNE OFF {progress_bar(1, 1)}", msg_id)
+    elif cmd == "fstop":
+        stop_chat_tasks(chat_id)
+        await send_fn(f"🛑 STOPPED {progress_bar(1, 1)}", msg_id)
+
+    elif cmd == "spam" and rest:
+        ms = 0.9
+        target = rest
+        if len(args) >= 2 and args[-1].isdigit():
+            ms = max(int(args[-1]) / 1000.0, 0.6)
+            target = " ".join(args[:-1])
+        async def spam_loop():
+            i = 0
+            while True:
+                tpl = WAR_STYLES[i % len(WAR_STYLES)].replace("{T}", target)
+                await send_fn("\n\n".join(tpl for _ in range(8)), None)
+                i += 1
+                await asyncio.sleep(ms)
+        spawn_loop(f"{chat_id}:spam", spam_loop())
+    elif cmd == "spamfast":
+        ms = 0.7
+        txt = "LINUX"
+        if args and args[0].isdigit():
+            ms = max(int(args[0]) / 1000.0, 0.6)
+            txt = " ".join(args[1:]) or txt
+        elif rest:
+            txt = rest
+        async def sf_loop():
+            while True:
+                await send_fn(f"{next_emoji()} {txt}", None)
+                await asyncio.sleep(ms)
+        spawn_loop(f"{chat_id}:spamfast", sf_loop())
+    elif cmd in ("spamx", "dtx") and rest:
+        ms = 0.8
+        async def sxd_loop():
+            while True:
+                await send_fn(f"{cmd.upper()} • {rest} {next_emoji()}", None)
+                await asyncio.sleep(ms)
+        spawn_loop(f"{chat_id}:{cmd}", sxd_loop())
+    elif cmd in ("stopspam", "stopspamfast", "stopspamx", "stopdtx", "stop"):
+        for sfx in ("spam", "spamfast", "spamx", "dtx"):
+            stop_chat_tasks(chat_id, sfx)
+        await send_fn(f"🛑 Spam stopped {progress_bar(1, 1)}", msg_id)
+    elif cmd == "txt" and len(args) >= 2:
+        ms = max(int(args[-1]) / 1000.0, 0.6) if args[-1].isdigit() else 1.0
+        txt = " ".join(args[:-1]) if args[-1].isdigit() else rest
+        async def txt_loop():
+            while True:
+                await send_fn(txt, None)
+                await asyncio.sleep(ms)
+        spawn_loop(f"{chat_id}:txt", txt_loop())
+    elif cmd in ("stoptxt", "untxt"):
+        stop_chat_tasks(chat_id, "txt")
+        await send_fn(f"🛑 TXT OFF {progress_bar(1, 1)}", msg_id)
+
+    elif cmd == "target":
+        tid = reply_uid or (args[0].lstrip("@") if args else None)
+        if tid:
+            target_map.setdefault(chat_key, set()).add(str(tid))
+            await send_fn(f"🎯 Target locked: {tid} {progress_bar(1, 1)}", msg_id)
+    elif cmd == "stoptarget":
+        target_map.pop(chat_key, None)
+        await send_fn(f"🛑 Target cleared {progress_bar(1, 1)}", msg_id)
+    elif cmd in ("slide", "s") and reply_msg_id and len(args) >= 2:
+        ms = max(int(args[-1]) / 1000.0, 0.6) if args[-1].isdigit() else 1.0
+        txt = " ".join(args[:-1]) if args[-1].isdigit() else rest
+        async def slide_loop():
+            while True:
+                await send_fn(txt, reply_msg_id)
+                await asyncio.sleep(ms)
+        spawn_loop(f"{chat_id}:slide", slide_loop())
+    elif cmd in ("stopslide", "uns"):
+        stop_chat_tasks(chat_id, "slide")
+        await send_fn(f"🛑 Slide stopped {progress_bar(1, 1)}", msg_id)
+    elif cmd == "replyall" and rest:
+        reply_all_map[chat_key] = rest
+        await send_fn(f"⚡ ReplyAll ON {progress_bar(1, 1)}", msg_id)
+    elif cmd == "stopreplyall":
+        reply_all_map.pop(chat_key, None)
+        await send_fn(f"🛑 ReplyAll OFF {progress_bar(1, 1)}", msg_id)
+    elif cmd == "autoreply":
+        if args and args[0].lower() in ("off", "stop"):
+            AUTO_REPLY_TEXT = ""
+            persist_state()
+            await send_fn(f"🛑 AutoReply OFF {progress_bar(1, 1)}", msg_id)
+        elif rest:
+            AUTO_REPLY_TEXT = rest
+            persist_state()
+            await send_fn(f"⚡ AutoReply ON {progress_bar(1, 1)}", msg_id)
+    elif cmd == "swipe" and rest:
+        async def swipe_loop():
+            i = 0
+            while True:
+                await send_fn(f"{rest} #{i}", reply_msg_id)
+                i += 1
+                await asyncio.sleep(1.5)
+        spawn_loop(f"{chat_id}:swipe", swipe_loop())
+    elif cmd == "stopswipe":
+        stop_chat_tasks(chat_id, "swipe")
+        await send_fn(f"🛑 Swipe OFF {progress_bar(1, 1)}", msg_id)
     elif cmd == "auto":
         if args and args[0].lower() in ("off", "stop"):
             auto_react_chats.discard(chat_key)
             await send_fn(f"🛑 Auto-React OFF {progress_bar(1, 1)}", msg_id)
         else:
             auto_react_chats.add(chat_key)
-            await send_fn(f"⚡ Auto-React ON ({len(ALL_EMOJIS)} emojis) {progress_bar(1, 1)}", msg_id)
+            await send_fn(f"⚡ Auto-React ON (Paired Dynamic Cycle) {progress_bar(1, 1)}", msg_id)
+
+    elif cmd == "fdesc" and rest and set_desc_fn:
+        async def fdesc_loop():
+            while True:
+                await set_desc_fn(f"{rest} {next_emoji()}")
+                await asyncio.sleep(5.0)
+        spawn_loop(f"{chat_id}:fdesc", fdesc_loop())
+        await send_fn(f"⚡ FDESC ON {progress_bar(1, 1)}", msg_id)
+    elif cmd == "stopfdesc":
+        stop_chat_tasks(chat_id, "fdesc")
+        await send_fn(f"🛑 FDESC OFF {progress_bar(1, 1)}", msg_id)
+    elif cmd == "desc" and rest and set_desc_fn:
+        SAVED_DESC = rest
+        persist_state()
+        await set_desc_fn(rest)
+        await send_fn(f"✅ Description updated {progress_bar(1, 1)}", msg_id)
+    elif cmd == "stopdesc":
+        stop_chat_tasks(chat_id, "fdesc")
+        await send_fn(f"🛑 Desc lock stopped {progress_bar(1, 1)}", msg_id)
+    elif cmd in ("gcpfp", "stoppfp"):
+        await send_fn("ℹ️ Use Telethon/BotFather for PFP changes", msg_id)
+    elif cmd == "tagall":
+        await send_fn(f"📣 TagAll triggered {progress_bar(1, 1)}", msg_id)
+    elif cmd == "kickall":
+        await send_fn("⚠️ KickAll disabled for safety", msg_id)
+    elif cmd == "leave" and leave_fn:
+        await send_fn(f"👋 Leaving {progress_bar(1, 1)}...", msg_id)
+        await leave_fn()
+    elif cmd == "dm" and len(args) >= 2:
+        await send_fn(f"✉️ DM queued for {args[0]} {progress_bar(1, 1)}", msg_id)
+    elif cmd in ("poll", "mpoll", "pollatk") and poll_fn:
+        await poll_fn(rest or "Linux Poll?", ["Yes", "No", "Maybe"])
+    elif cmd == "stoppoll":
+        stop_chat_tasks(chat_id, "poll")
+        await send_fn(f"🛑 Poll stopped {progress_bar(1, 1)}", msg_id)
+    elif cmd == "lock" and reply_uid:
+        locked_users.setdefault(chat_key, [])
+        if reply_uid not in locked_users[chat_key]:
+            locked_users[chat_key].append(reply_uid)
+            save_json(LOCKS_FILE, locked_users)
+        await send_fn(f"🔒 Locked {reply_uid} {progress_bar(1, 1)}", msg_id)
+    elif cmd == "unlock" and reply_uid:
+        if chat_key in locked_users and reply_uid in locked_users[chat_key]:
+            locked_users[chat_key].remove(reply_uid)
+            save_json(LOCKS_FILE, locked_users)
+        await send_fn(f"🔓 Unlocked {reply_uid} {progress_bar(1, 1)}", msg_id)
+    elif cmd == "lockall":
+        locked_users[chat_key] = ["*"]
+        save_json(LOCKS_FILE, locked_users)
+        await send_fn(f"🔒 Chat locked {progress_bar(1, 1)}", msg_id)
+    elif cmd == "unlockall":
+        locked_users.pop(chat_key, None)
+        save_json(LOCKS_FILE, locked_users)
+        await send_fn(f"🔓 Chat unlocked {progress_bar(1, 1)}", msg_id)
+    elif cmd in ("burn", "ub"):
+        BURN_MODE = True
+        persist_state()
+        await send_fn(f"🔥 Burn ON {progress_bar(1, 1)}", msg_id)
+    elif cmd == "unburn":
+        BURN_MODE = False
+        persist_state()
+        await send_fn(f"🧯 Burn OFF {progress_bar(1, 1)}", msg_id)
+    elif cmd == "private":
+        PRIVATE_MODE = True
+        persist_state()
+        await send_fn(f"🔐 Private mode ON {progress_bar(1, 1)}", msg_id)
+    elif cmd == "public":
+        PRIVATE_MODE = False
+        persist_state()
+        await send_fn(f"🌐 Public mode ON {progress_bar(1, 1)}", msg_id)
+    elif cmd == "del" and reply_msg_id and delete_fn:
+        await delete_fn(reply_msg_id)
+    elif cmd == "delall" and msg_id and delete_fn:
+        await delete_fn(msg_id)
+    elif cmd == "pin" and reply_msg_id and pin_fn:
+        await pin_fn(reply_msg_id)
+        await send_fn(f"📌 Pinned {progress_bar(1, 1)}", msg_id)
+
+    elif cmd in ("tts", "ttsatk", "unttsatk"):
+        await send_fn(f"🔊 TTS {cmd} {progress_bar(1, 1)}", msg_id)
+    elif cmd == "pic" and rest:
+        SAVED_PIC = rest
+        persist_state()
+        await send_fn(f"🖼️ Pic saved {progress_bar(1, 1)}", msg_id)
+    elif cmd == "unpic":
+        SAVED_PIC = ""
+        persist_state()
+        await send_fn(f"🗑️ Pic cleared {progress_bar(1, 1)}", msg_id)
+    elif cmd in ("stspm", "stopst"):
+        await send_fn(f"🎬 {cmd} {progress_bar(1, 1)}", msg_id)
+    elif cmd in ("wipe", "killall"):
+        stop_chat_tasks(chat_id)
+        await send_fn(f"🧹 Wiped {progress_bar(1, 1)}", msg_id)
     elif cmd == "globalstop":
         total = max(len(tasks), 1)
         for t in tasks.values():
@@ -609,12 +1124,32 @@ async def handle_bot_message(engine: TgBotEngine, msg: dict):
     reply_msg_id = reply.get("message_id")
     reply_uid = str((reply.get("from") or {}).get("id") or "") or None
 
+    if uid is not None and chat_key in locked_users:
+        if "*" in locked_users[chat_key] or str(uid) in locked_users[chat_key]:
+            await engine.call("deleteMessage", {"chat_id": chat_id, "message_id": msg_id})
+            return
+
     if not text:
+        return
+
+    if text == "@":
+        if is_authorized(uid):
+            bots = paired_bots_list()
+            body = "\n".join(f"• {b}" for b in bots) if bots else "• Koi bot paired nahi hai"
+            await engine.send(chat_id, f"🤖 𝐏𝐀𝐈𝐑𝐄𝐃 𝐁𝐎𝐓𝐒 ({len(bots)}) {progress_bar(1, 1)}\n{body}", msg_id)
         return
 
     if not (text.startswith(prefix) or text.startswith("/") or text.startswith(".")):
         if chat_key in auto_react_chats:
-            asyncio.create_task(engine.react(chat_id, msg_id, next_emoji()))
+            asyncio.create_task(engine.react(chat_id, msg_id, next_react_emoji()))
+        targets = target_map.get(chat_key)
+        if targets and uid is not None and str(uid) in targets:
+            asyncio.create_task(engine.send(chat_id, TARGET_MSGS[msg_id % len(TARGET_MSGS)], msg_id))
+        ra = reply_all_map.get(chat_key)
+        if ra:
+            asyncio.create_task(engine.send(chat_id, ra, msg_id))
+        if AUTO_REPLY_TEXT and msg["chat"]["type"] == "private":
+            asyncio.create_task(engine.send(chat_id, AUTO_REPLY_TEXT, msg_id))
         return
 
     raw = text[len(prefix):].strip() if text.startswith(prefix) else text[1:].strip()
@@ -632,15 +1167,31 @@ async def handle_bot_message(engine: TgBotEngine, msg: dict):
         if sent_res and sent_res.get("ok"):
             await engine.call("editMessageText", {"chat_id": chat_id, "message_id": sent_res["result"]["message_id"], "text": t})
 
+    async def voice_fn(ogg_path: Path, cap: str, r_id=None):
+        res = await engine.send_voice(chat_id, ogg_path, cap, r_id)
+        return res if (res and res.get("ok")) else None
+
     async def set_title_fn(t):
         await engine.set_title(chat_id, t)
 
     async def set_desc_fn(d):
         await engine.set_desc(chat_id, d)
 
+    async def delete_fn(mid):
+        await engine.call("deleteMessage", {"chat_id": chat_id, "message_id": mid})
+
+    async def pin_fn(mid):
+        await engine.call("pinChatMessage", {"chat_id": chat_id, "message_id": mid, "disable_notification": True})
+
+    async def leave_fn():
+        await engine.call("leaveChat", {"chat_id": chat_id})
+
+    async def poll_fn(q, opts):
+        await engine.call("sendPoll", {"chat_id": chat_id, "question": q[:300], "options": opts, "is_anonymous": False})
+
     await execute_command(
         cmd, args, rest, chat_id, uid, msg_id, reply_msg_id, reply_uid, msg["chat"]["type"],
-        send_fn, edit_fn, set_title_fn, set_desc_fn, None, None, None, None,
+        send_fn, edit_fn, voice_fn, set_title_fn, set_desc_fn, delete_fn, pin_fn, leave_fn, poll_fn,
         mode_label=f"BOT @{engine.username}",
     )
 
@@ -657,15 +1208,124 @@ async def poll_updates(engine: TgBotEngine):
         else:
             await asyncio.sleep(1.5)
 
-# ==================== HTTP & RENDER AUTO-PING ====================
+# ==================== TELETHON USERBOT (DM + GROUP) ====================
+async def run_userbot():
+    global USER_SELF_ID, USER_CLIENT
+    if not (API_ID and API_HASH and TG_SESSION):
+        print("[USERBOT] Skipped (API_ID / API_HASH / TG_SESSION not set)")
+        return
+
+    client = TelegramClient(StringSession(TG_SESSION), API_ID, API_HASH)
+    USER_CLIENT = client
+    await client.start()
+    me = await client.get_me()
+    USER_SELF_ID = me.id
+    owners.add(str(USER_SELF_ID))
+    persist_users()
+    print(f"[USERBOT ONLINE] {me.first_name} ({USER_SELF_ID})")
+
+    async def safe_send(chat_id, text, reply_to=None):
+        for _ in range(3):
+            try:
+                return await client.send_message(chat_id, text[:4096], reply_to=reply_to)
+            except FloodWaitError as e:
+                await asyncio.sleep(e.seconds + 1)
+            except RPCError as e:
+                print(f"[UB SEND ERR] {e}")
+                return None
+        return None
+
+    @client.on(events.NewMessage())
+    async def on_msg(event: events.NewMessage.Event):
+        msg = event.message
+        chat_id = event.chat_id
+        chat_key = str(chat_id)
+        uid = event.sender_id
+        text = (msg.raw_text or "").strip()
+        if not text:
+            return
+
+        if text == "@":
+            if is_authorized(uid):
+                bots = paired_bots_list()
+                body = "\n".join(f"• {b}" for b in bots) if bots else "• Koi bot paired nahi hai"
+                await safe_send(chat_id, f"🤖 𝐏𝐀𝐈𝐑𝐄𝐃 𝐁𝐎𝐓𝐒 ({len(bots)}) {progress_bar(1, 1)}\n{body}", msg.id)
+            return
+
+        is_cmd = text.startswith(prefix) or text.startswith(".") or text.startswith("/")
+        if not is_cmd:
+            if uid != USER_SELF_ID:
+                if chat_key in auto_react_chats:
+                    try:
+                        await client(SendReactionRequest(peer=chat_id, msg_id=msg.id, reaction=[ReactionEmoji(emoticon=next_react_emoji())]))
+                    except Exception:
+                        pass
+                targets = target_map.get(chat_key)
+                if targets and uid is not None and str(uid) in targets:
+                    await safe_send(chat_id, TARGET_MSGS[msg.id % len(TARGET_MSGS)], reply_to=msg.id)
+                ra = reply_all_map.get(chat_key)
+                if ra:
+                    await safe_send(chat_id, ra, reply_to=msg.id)
+                if AUTO_REPLY_TEXT and event.is_private:
+                    await safe_send(chat_id, AUTO_REPLY_TEXT, reply_to=msg.id)
+            return
+
+        raw = text[len(prefix):].strip() if text.startswith(prefix) else text[1:].strip()
+        parts = raw.split()
+        if not parts:
+            return
+        cmd = parts[0].split("@")[0].lower()
+        args = parts[1:]
+        rest = raw[len(parts[0]):].strip()
+
+        reply_obj = await msg.get_reply_message() if msg.is_reply else None
+        reply_msg_id = reply_obj.id if reply_obj else None
+        reply_uid = str(reply_obj.sender_id) if (reply_obj and reply_obj.sender_id) else None
+
+        async def send_fn(t, r_id=None):
+            return await safe_send(chat_id, t, r_id)
+
+        async def edit_fn(sent_msg, t):
+            if sent_msg:
+                try:
+                    await sent_msg.edit(t)
+                except Exception:
+                    pass
+
+        async def voice_fn(ogg_path: Path, cap: str, r_id=None):
+            return await client.send_file(chat_id, str(ogg_path), caption=cap[:1024], voice_note=True, reply_to=r_id)
+
+        async def set_title_fn(t):
+            try:
+                await client(EditTitleRequest(channel=chat_id, title=t[:128]))
+            except Exception as e:
+                print(f"[UB TITLE ERR] {e}")
+
+        async def delete_fn(mid):
+            await client.delete_messages(chat_id, [mid])
+
+        async def pin_fn(mid):
+            await client.pin_message(chat_id, mid, notify=False)
+
+        async def leave_fn():
+            await client(LeaveChannelRequest(chat_id))
+
+        await execute_command(
+            cmd, args, rest, chat_id, uid, msg.id, reply_msg_id, reply_uid,
+            "private" if event.is_private else "group",
+            send_fn, edit_fn, voice_fn, set_title_fn, None, delete_fn, pin_fn, leave_fn, None,
+            mode_label=f"USER {USER_SELF_ID}",
+        )
+
+    await client.run_until_disconnected()
+
+# ==================== HTTP & PING ====================
 async def start_http_server():
     app = web.Application()
     async def health(_):
         return web.json_response({
             "ok": True,
-            "url": SELF_URL,
             "uptime_sec": int(time.monotonic() - START_TIME),
-            "last_ping_2m": last_ping_2m,
             "last_ping_3m": last_ping_3m,
             "last_ping_5m": last_ping_5m,
         })
@@ -675,25 +1335,20 @@ async def start_http_server():
     await runner.setup()
     site = web.TCPSite(runner, "0.0.0.0", PORT)
     await site.start()
-    print(f"[HTTP] Listening on 0.0.0.0:{PORT} | Ping URL: {SELF_URL}")
+    print(f"[HTTP] Listening on 0.0.0.0:{PORT}")
 
 async def ping_worker(label: str, interval_sec: int, setter):
-    target_url = f"{SELF_URL}/health"
-    async with ClientSession(timeout=ClientTimeout(total=12)) as s:
+    async with ClientSession(timeout=ClientTimeout(total=10)) as s:
         while True:
             t0 = time.monotonic()
             try:
-                async with s.get(target_url) as r:
+                async with s.get(SELF_URL) as r:
                     info = {"ok": r.status == 200, "status": r.status, "ms": int((time.monotonic() - t0) * 1000)}
             except Exception as e:
                 info = {"ok": False, "err": str(e)}
             setter(info)
             print(f"[{label}] {info}")
             await asyncio.sleep(interval_sec)
-
-def set_2m(v):
-    global last_ping_2m
-    last_ping_2m = v
 
 def set_3m(v):
     global last_ping_3m
@@ -706,7 +1361,6 @@ def set_5m(v):
 async def main():
     global MAIN_BOT_ONLINE, MAIN_BOT_USERNAME
     await start_http_server()
-    asyncio.create_task(ping_worker("RENDER-PING-2M", 120, set_2m))
     asyncio.create_task(ping_worker("PING-3M", 180, set_3m))
     asyncio.create_task(ping_worker("PING-5M", 300, set_5m))
 
@@ -720,8 +1374,19 @@ async def main():
     else:
         print("[BOT] Skipped (set TELEGRAM_BOT_TOKEN instead of 0000)")
 
+    for tok in EXTRA_BOT_TOKENS:
+        if tok == DEFAULT_BOT_TOKEN:
+            continue
+        eng = TgBotEngine(tok)
+        if await eng.start():
+            fleet_bots.append({"token": tok, "id": eng.bot_id, "username": eng.username})
+            runners.append(asyncio.create_task(poll_updates(eng)))
+
+    if API_ID and API_HASH and TG_SESSION:
+        runners.append(asyncio.create_task(run_userbot()))
+
     if not runners:
-        print("[WARN] Bot Token not configured; keeping HTTP alive.")
+        print("[WARN] Neither Bot Token nor Userbot session is configured; keeping HTTP alive.")
         while True:
             await asyncio.sleep(3600)
 
