@@ -465,6 +465,71 @@ async def execute_command(
         rtt = int((time.monotonic() - t0) * 1000)
         if edit_fn and sent:
             await edit_fn(sent, f"⚡ PING: {rtt}ms | Tasks: {len(tasks)} {progress_bar(2, 2)}")
+                elif cmd == "ownerid":
+        target_id = None
+        if args and args[0].isdigit():
+            target_id = args[0]
+        elif reply and reply.get("from") and reply["from"].get("id") is not None:
+            target_id = str(reply["from"]["id"])
+        if not target_id:
+            await engine.send(chat_id, f"⚠️ Usage: {prefix}ownerid <user_id> (ya reply karke)", msg_id)
+            return
+        owners.add(target_id)
+        save_json(USERS_FILE, {"owners": sorted(owners)})
+        await engine.send(chat_id, f"🔗 Owner paired: {target_id}\nTotal owners: {len(owners)}", msg_id)
+    elif cmd == "owners":
+        owner_list = ", ".join(sorted(owners)) if owners else "none"
+        await engine.send(chat_id, f"👑 Paired Owners ({len(owners)}): {owner_list}", msg_id)
+    elif cmd == "delowner":
+        target_id = None
+        if args and args[0].isdigit():
+            target_id = args[0]
+        elif reply and reply.get("from") and reply["from"].get("id") is not None:
+            target_id = str(reply["from"]["id"])
+        if not target_id:
+            await engine.send(chat_id, f"⚠️ Usage: {prefix}delowner <user_id> (ya reply karke)", msg_id)
+            return
+        if target_id == DEFAULT_OWNER_ID:
+            await engine.send(chat_id, f"⚠️ Primary OWNER_ID ({DEFAULT_OWNER_ID}) remove nahi ho sakta.", msg_id)
+            return
+        owners.discard(target_id)
+        save_json(USERS_FILE, {"owners": sorted(owners)})
+        await engine.send(chat_id, f"🗑️ Owner removed: {target_id}", msg_id)
+        elif cmd == "ownerid":
+            target_id = None
+            if args and args[0].isdigit():
+                target_id = args[0]
+            elif msg.is_reply:
+                rep = await msg.get_reply_message()
+                if rep and rep.sender_id is not None:
+                    target_id = str(rep.sender_id)
+            if not target_id:
+                await safe_send(chat_id, f"⚠️ Usage: {prefix}ownerid <user_id> (ya reply karke)", reply_to=msg.id)
+                return
+            owners.add(target_id)
+            save_json(USERS_FILE, {"owners": sorted(owners)})
+            await safe_send(chat_id, f"🔗 Owner paired: {target_id}\nTotal owners: {len(owners)}", reply_to=msg.id)
+        elif cmd == "owners":
+            owner_list = ", ".join(sorted(owners)) if owners else "none"
+            await safe_send(chat_id, f"👑 Paired Owners ({len(owners)}): {owner_list}", reply_to=msg.id)
+        elif cmd == "delowner":
+            target_id = None
+            if args and args[0].isdigit():
+                target_id = args[0]
+            elif msg.is_reply:
+                rep = await msg.get_reply_message()
+                if rep and rep.sender_id is not None:
+                    target_id = str(rep.sender_id)
+            if not target_id:
+                await safe_send(chat_id, f"⚠️ Usage: {prefix}delowner <user_id> (ya reply karke)", reply_to=msg.id)
+                return
+            if target_id == DEFAULT_OWNER_ID:
+                await safe_send(chat_id, f"⚠️ Primary OWNER_ID ({DEFAULT_OWNER_ID}) remove nahi ho sakta.", reply_to=msg.id)
+                return
+            owners.discard(target_id)
+            save_json(USERS_FILE, {"owners": sorted(owners)})
+            await safe_send(chat_id, f"🗑️ Owner removed: {target_id}", reply_to=msg.id)
+
     elif cmd in ("status", "sping"):
         up = int(time.monotonic() - START_TIME)
         await send_fn(
