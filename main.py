@@ -352,7 +352,7 @@ def format_menu(mode_label: str = "HYBRID") -> str:
     p = prefix
     react_state = "All-NC Cycle" if auto_react_chats else "Idle"
     return (
-        f"🐧 ⚡ 𝐋𝐈𝐍𝐔𝐗 𝐌𝐀𝐒𝐓𝐄𝐑 𝐌𝐄𝐍𝐔 ⚡ 🐧\n"
+        f"🐧 ⚡ 𝐋EONX 𝐌𝐀𝐒𝐓𝐄𝐑 𝐌𝐄𝐍𝐔 ⚡ 🐧\n"
         f"┣━ 🎛️ Prefix: {p}   🤖 Bots: {bot_count}   ⚙️ Tasks: {len(tasks)}\n"
         f"┗━ 📡 Ping: 3m/5m  🎭 React: {react_state} ({mode_label} • {up}s)\n"
         f"════════════════════════════════════\n\n"
