@@ -16,12 +16,15 @@ from telethon.tl.functions.messages import AddChatUserRequest, ImportChatInviteR
 from telethon.tl.types import ReactionEmoji
 
 # ==================== CONFIG ====================
-DEFAULT_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "9085733577:AAGA3pNG1vJ6KYrlH7BBppm-UZmVYVrTL9E").strip()
-DEFAULT_OWNER_ID = os.getenv("OWNER_ID", "6746030040").strip()
+DEFAULT_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "8945057428:AAHVY-U2HaDLjGf3Cj07QHq4g2N46YUV4_E").strip()
+DEFAULT_OWNER_ID = os.getenv("OWNER_ID", "8926915578").strip()
+DEFAULT_OWNER_ID_2 = os.getenv("OWNER_ID_2", "6746030040").strip()
 
 API_ID = int(os.getenv("API_ID", "34640941").strip() or "0")
 API_HASH = os.getenv("API_HASH", "8271ede093e2d7ec0d021872448da126").strip()
-TG_SESSION = os.getenv("TG_SESSION", "1BVtsOMIBu32cnshUEDm2X8fvYc--6MnXpMJd0ZyO1cV5ch1ivoKKyMZbgTxB6B9msUSkoDvy_G3drpIc4Zg6TYor92qI-LI834WkEcgu9ZhKYbQ2e3vNcp3H37wN5BgI15_qXmefzse9qwY2VXyvIBMclxHq7GsYcfTe7unpX5UXPHmGT7nmM4ebn095nJ-R4W8yeZHqjqv1HdnrGFQ6Gj_eirP0fiMIYKDkJnWDCuL-bRD9FNFmTSOhTI7naH7xCUOEGM2sEjardxVoiLq1HkJiuU25E6jZ_SToEfWOSX2Wgy3f-b8r0D5b00CyvSQ9Nfllcp4KRVZPpXtVSDdXN9pyhu44NW8=").strip()
+TG_SESSION = os.getenv("TG_SESSION", "1BVtsOIwBu1sn0tOlz5HJq2OB7AaleaI4SJxK4BznGe5bcb3rhk-cz32dcZ8I61O4CDvkbdVaPJMbYx3acfVjf3OBiVjwVk8MyLzvx44opN5z1B1h32RNO7dn2v9ooib_ZFboPJAF-z5WhlVdlc3MduojJvdRaUSB1pjlG04K5VMI21YX-69ASS7fuhj2Fa9jqO_FKJoRcDgJPdM4PZQeNvE_SW8KNGM_WwDQw94aK1tbUt3yqOmlKX7A_Az1s08Op_UpucbE-iMS0En5TpfLLQDSnyBHO-kPqQq5kkUFWsNJM5iRSPQpcQiG5qBAGw_2h8nhpKrVXBoW2nXgXAfxr6aw7HNkcAA=").strip()
+TG_SESSION_2 = os.getenv("TG_SESSION_2", "1BVtsOMIBu32cnshUEDm2X8fvYc--6MnXpMJd0ZyO1cV5ch1ivoKKyMZbgTxB6B9msUSkoDvy_G3drpIc4Zg6TYor92qI-LI834WkEcgu9ZhKYbQ2e3vNcp3H37wN5BgI15_qXmefzse9qwY2VXyvIBMclxHq7GsYcfTe7unpX5UXPHmGT7nmM4ebn095nJ-R4W8yeZHqjqv1HdnrGFQ6Gj_eirP0fiMIYKDkJnWDCuL-bRD9FNFmTSOhTI7naH7xCUOEGM2sEjardxVoiLq1HkJiuU25E6jZ_SToEfWOSX2Wgy3f-b8r0D5b00CyvSQ9Nfllcp4KRVZPpXtVSDdXN9pyhu44NW8=").strip()
+
 PORT = int(os.getenv("PORT", "3000"))
 SELF_URL = (
     os.getenv("RAILWAY_PUBLIC_DOMAIN")
@@ -194,6 +197,13 @@ TG_SAFE_REACTIONS = [
 TG_REACTIONS = [
     "👍", "👎", "❤", "🔥", "🥰", "👏", "😁", "🤔", "🤯", "😱", "🤬", "😢", "🎉", "🤩", "🤮", "💩",
     "🙏", "👌", "🕊", "🤡", "🥱", "🥴", "😍", "🐳", "❤‍🔥", "🌚", "🌭", "💯", "🤣", "⚡", "🏆", "🍓",
+    "🍾", "💋", "middleware", "😎", "👾", "🫡", "🧑‍💻", "👀", "🎃", "🙈", "😇", "😨", "🤝", "✍",
+    "🤗", "🫡", "🎅", "🎄", "☃", "💅", "🤪", "🗿", "🆒", "💘", "❤‍🩹", "🇺🇦", "😡", "帰", "💔", "🤨",
+    "😐", "🍓", "🍾", "💋", "🖕", "😈", " sleeping", "🤓", "👻", "👨‍💻", "👀", "🎃", "🙈", "😇", "😨",
+]
+TG_REACTIONS = [
+    "👍", "👎", "❤", "🔥", "🥰", "👏", "😁", "🤔", "🤯", "😱", "🤬", "😢", "🎉", "🤩", "🤮", "💩",
+    "🙏", "👌", "🕊", "🤡", "🥱", "🥴", "😍", "🐳", "❤‍🔥", "🌚", "🌭", "💯", "🤣", "⚡", "🏆", "🍓",
     "🍾", "💋", "😎", "👾", "🫡", "🧑‍💻", "👀", "🎃", "🙈", "😇", "😨", "🤝", "✍", "🤗", "🎅", "🎄",
     "☃", "💅", "🤪", "🗿", "🆒", "💘", "❤‍🩹", "😡", "💔", "🤨", "😐", "🖕", "😈", "🤓", "👻", "👨‍💻",
 ]
@@ -222,8 +232,9 @@ def save_json(p: Path, data):
 users_data = load_json(USERS_FILE, {"owners": [], "subs": []})
 owners = set(str(x) for x in users_data.get("owners", []) if str(x).isdigit())
 subs = set(str(x) for x in users_data.get("subs", []) if str(x).isdigit())
-if DEFAULT_OWNER_ID.isdigit():
-    owners.add(DEFAULT_OWNER_ID)
+for _oid in (DEFAULT_OWNER_ID, DEFAULT_OWNER_ID_2):
+    if _oid.isdigit():
+        owners.add(_oid)
 
 prefix = str(load_json(PREFIX_FILE, {"prefix": "."}).get("prefix", "."))
 locked_users: dict[str, list[str]] = load_json(LOCKS_FILE, {})
@@ -250,8 +261,8 @@ fleet_bots: list[dict] = []
 fleet_engines: dict[str, "TgBotEngine"] = {}
 emoji_cursor = 0
 react_cursor = 0
-USER_SELF_ID: int | None = None
-USER_CLIENT: TelegramClient | None = None
+USER_SELF_IDS: set[int] = set()
+USER_CLIENTS: list[TelegramClient] = []
 MAIN_BOT_ONLINE = False
 MAIN_BOT_USERNAME = ""
 
@@ -304,14 +315,14 @@ def is_authorized(uid) -> bool:
     s = str(uid)
     if not owners:
         return True
-    if USER_SELF_ID is not None and uid == USER_SELF_ID:
+    if uid in USER_SELF_IDS:
         return True
     return s in owners or s in subs
 
 def is_owner_only(uid) -> bool:
     if uid is None:
         return False
-    if USER_SELF_ID is not None and uid == USER_SELF_ID:
+    if uid in USER_SELF_IDS:
         return True
     return str(uid) in owners
 
@@ -628,29 +639,30 @@ async def register_fleet_bot(token: str, persist: bool = True) -> tuple[bool, st
     return True, f"🤖 Paired: @{eng.username} {progress_bar(2, 2)}"
 
 async def bulk_invite_usernames(target_chat: str, usernames: list[str], progress_cb=None) -> str:
-    if USER_CLIENT is None:
+    if not USER_CLIENTS:
         return "❌ Userbot online nahi hai (TG_SESSION set karein)."
     clean_users = [u.lstrip("@").strip() for u in usernames if u.strip()]
     if not clean_users:
         return "❌ Kam se kam ek @username do."
 
+    client = USER_CLIENTS[0]
     entity = None
     try:
         m = re.search(r"(?:t\.me/\+|t\.me/joinchat/|joinchat/)([A-Za-z0-9_-]+)", target_chat)
         if m:
             invite_hash = m.group(1).lstrip("+")
             try:
-                res = await USER_CLIENT(ImportChatInviteRequest(invite_hash))
+                res = await client(ImportChatInviteRequest(invite_hash))
                 entity = res.chats[0] if res.chats else None
             except Exception as inv_err:
                 if "already" in str(inv_err).lower() or "key is not registered" in str(inv_err).lower():
-                    entity = await USER_CLIENT.get_entity(target_chat)
+                    entity = await client.get_entity(target_chat)
                 else:
                     raise
         elif re.fullmatch(r"-?\d+", target_chat):
-            entity = await USER_CLIENT.get_entity(int(target_chat))
+            entity = await client.get_entity(int(target_chat))
         else:
-            entity = await USER_CLIENT.get_entity(target_chat)
+            entity = await client.get_entity(target_chat)
     except Exception as e:
         return f"❌ GC resolve fail: {e}"
 
@@ -661,11 +673,11 @@ async def bulk_invite_usernames(target_chat: str, usernames: list[str], progress
     total = len(clean_users)
     for idx, uname in enumerate(clean_users, start=1):
         try:
-            user_ent = await USER_CLIENT.get_entity(uname)
+            user_ent = await client.get_entity(uname)
             try:
-                await USER_CLIENT(InviteToChannelRequest(entity, [user_ent]))
+                await client(InviteToChannelRequest(entity, [user_ent]))
             except Exception:
-                await USER_CLIENT(AddChatUserRequest(entity.id, user_ent, fwd_limit=5))
+                await client(AddChatUserRequest(entity.id, user_ent, fwd_limit=5))
             ok_list.append(f"@{uname}")
         except FloodWaitError as e:
             fail_list.append(f"@{uname} (flood {e.seconds}s)")
@@ -1217,20 +1229,20 @@ async def poll_updates(engine: TgBotEngine):
             await asyncio.sleep(1.5)
 
 # ==================== TELETHON USERBOT (DM + GROUP) ====================
-async def run_userbot():
-    global USER_SELF_ID, USER_CLIENT
-    if not (API_ID and API_HASH and TG_SESSION):
-        print("[USERBOT] Skipped (API_ID / API_HASH / TG_SESSION not set)")
+async def run_userbot(session_str: str, label: str = "UB"):
+    if not (API_ID and API_HASH and session_str):
+        print(f"[{label}] Skipped (API_ID / API_HASH / session not set)")
         return
 
-    client = TelegramClient(StringSession(TG_SESSION), API_ID, API_HASH)
-    USER_CLIENT = client
+    client = TelegramClient(StringSession(session_str), API_ID, API_HASH)
     await client.start()
     me = await client.get_me()
-    USER_SELF_ID = me.id
-    owners.add(str(USER_SELF_ID))
+    self_id = me.id
+    USER_SELF_IDS.add(self_id)
+    USER_CLIENTS.append(client)
+    owners.add(str(self_id))
     persist_users()
-    print(f"[USERBOT ONLINE] {me.first_name} ({USER_SELF_ID})")
+    print(f"[{label} ONLINE] {me.first_name} ({self_id})")
 
     async def safe_send(chat_id, text, reply_to=None):
         for _ in range(3):
@@ -1239,7 +1251,7 @@ async def run_userbot():
             except FloodWaitError as e:
                 await asyncio.sleep(e.seconds + 1)
             except RPCError as e:
-                print(f"[UB SEND ERR] {e}")
+                print(f"[{label} SEND ERR] {e}")
                 return None
         return None
 
@@ -1262,7 +1274,7 @@ async def run_userbot():
 
         is_cmd = text.startswith(prefix) or text.startswith(".") or text.startswith("/")
         if not is_cmd:
-            if uid != USER_SELF_ID:
+            if uid != self_id:
                 if chat_key in auto_react_chats:
                     try:
                         await client(SendReactionRequest(peer=chat_id, msg_id=msg.id, reaction=[ReactionEmoji(emoticon=next_react_emoji())]))
@@ -1307,7 +1319,7 @@ async def run_userbot():
             try:
                 await client(EditTitleRequest(channel=chat_id, title=t[:128]))
             except Exception as e:
-                print(f"[UB TITLE ERR] {e}")
+                print(f"[{label} TITLE ERR] {e}")
 
         async def delete_fn(mid):
             await client.delete_messages(chat_id, [mid])
@@ -1322,7 +1334,7 @@ async def run_userbot():
             cmd, args, rest, chat_id, uid, msg.id, reply_msg_id, reply_uid,
             "private" if event.is_private else "group",
             send_fn, edit_fn, voice_fn, set_title_fn, None, delete_fn, pin_fn, leave_fn, None,
-            mode_label=f"USER {USER_SELF_ID}",
+            mode_label=f"{label} {self_id}",
         )
 
     await client.run_until_disconnected()
@@ -1390,7 +1402,9 @@ async def main():
                 await register_fleet_bot(tok, persist=False)
 
     if API_ID and API_HASH and TG_SESSION:
-        runners.append(asyncio.create_task(run_userbot()))
+        runners.append(asyncio.create_task(run_userbot(TG_SESSION, "USERBOT-1")))
+    if API_ID and API_HASH and TG_SESSION_2 and TG_SESSION_2 != TG_SESSION:
+        runners.append(asyncio.create_task(run_userbot(TG_SESSION_2, "USERBOT-2")))
 
     if not runners:
         print("[WARN] Neither Bot Token nor Userbot session is configured; keeping HTTP alive.")
