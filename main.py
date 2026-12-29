@@ -636,7 +636,7 @@ async def register_fleet_bot(token: str, persist: bool = True) -> tuple[bool, st
         return False, "⚠️ Valid bot token do"
     if tok in fleet_engines:
         eng = fleet_engines[tok]
-        return True, f"🤖 Already paired: @{eng.username}"
+        return True, f"🤖 Already paired: @{eng.username} {progress_bar(2, 2)}"
     eng = TgBotEngine(tok)
     if not await eng.start():
         await eng.close()
@@ -647,7 +647,7 @@ async def register_fleet_bot(token: str, persist: bool = True) -> tuple[bool, st
         if persist:
             persist_fleet()
     asyncio.create_task(poll_updates(eng))
-    return True, f"🤖 Paired: @{eng.username}"
+    return True, f"🤖 Paired: @{eng.username} {progress_bar(2, 2)}"
 
 async def register_fleet_bots_bulk(tokens: list[str], progress_cb=None) -> str:
     if not tokens:
@@ -658,7 +658,7 @@ async def register_fleet_bots_bulk(tokens: list[str], progress_cb=None) -> str:
         success, info = await register_fleet_bot(tok, persist=False)
         short_tok = tok[:10] + "..."
         if success:
-            ok_list.append(info.replace("🤖 ", ""))
+            ok_list.append(info.replace("🤖 ", "").split(" [")[0])
         else:
             fail_list.append(f"{short_tok} ({info})")
         if progress_cb and (idx == total or idx % 2 == 0):
@@ -827,7 +827,6 @@ async def execute_command(
         tok = args[0].strip()
         st = await send_fn(f"🤖 Pairing bot {progress_bar(1, 2)}...", msg_id)
         _, msg_txt = await register_fleet_bot(tok, persist=True)
-        msg_txt = f"{msg_txt} {progress_bar(2, 2)}"
         if edit_fn and st:
             await edit_fn(st, msg_txt)
         else:
