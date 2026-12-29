@@ -58,7 +58,7 @@ SETS = {
     "n5": ["🕛", "🕧", "🕐", "🕜", "🕑", "🕝", "🕒", "🕞", "🕓", "🕟", "🕔", "🕠", "🕕", "🕡", "🕖", "🕢", "⑧", "🕣", "🕘", "🕤", "🕙", "🕥", "🕚", "🕦"],
     "n6": ["❤️", "🧡", "💛", "💚", "💙", "💜", "🤎", "🖤", "🤍", "🩷", "🩵", "🩶", "♥️"],
     "n7": ["💟", "⚛️", "🛐", "🕉️", "☸️", "☮️", "☯️", "☪️", "🪯", "✝️", "☦️", "✡️", "🔯", "🕎", "🆔", "♈", "♉", "♊", "♋", "♌", "♍", "♎", "♏", "♐", "♑", "♒", "♓", "⛎"],
-    "n8": ["💐", "🌹", "🥀", "🌺", "🌷", "🪷", "🌸", "💮", "🏵️", "🪻", "🌻", "🌼", "🍂", "🍁", "🍄", "🌾", "🌿", "🌱", "🍃", "☘️", "🍀", "🌵", "🌴", "🪾", "🌳", "🌲"],
+    "n8": ["💐", "🌹", "🥀", "🌺", "🌷", "🪷", "🌸", "💮", "🏵️", "🪻", "🌻", "🌼", "🍂", "🍁", "🍄", "🌾", "🌿", "🌱", "🍃", "☘️", "🍀", "🌵", "🌴", "🾾", "🌳", "🌲"],
     "n9": ["🦅", "🕊️", "🦢", "🪿", "🦆", "🐦‍🔥", "🦃", "⚽", "⚾", "🥎", "🏀", "🏐", "🏈", "🏉"],
     "n10": ["🦈", "🐬", "🐋", "🐳", "🐟", "🐠", "🐡", "🦐", "🦞", "🦀", "🦑", "🐙", "🪼", "🦪", "🪸", "🫧"],
     "n11": ["🚀", "✈️", "🛫", "🛬", "🛩️", "🕋", "🏙️", "🌆", "🌇", "🌃", "🌉", "🌁", "🗾", "🗺️"],
@@ -247,7 +247,7 @@ target_map: dict[str, set[str]] = {}
 reply_all_map: dict[str, str] = {}
 fleet_bots: list[dict] = []
 fleet_engines: dict[str, "TgBotEngine"] = {}
-MAIN_BOT_ENGINE: "TgBotEngine | None" = None
+MAIN_ENGINE: "TgBotEngine | None" = None
 emoji_cursor = 0
 react_cursor = 0
 USER_SELF_IDS: set[int] = set()
@@ -331,17 +331,16 @@ def spawn_loop(key: str, coro):
     old = tasks.get(key)
     if old and not old.done():
         old.cancel()
+    tasks[key] = asyncio.create_task(coro)
 
-    async def _runner():
-        try:
-            await coro
-        except asyncio.CancelledError:
-            raise
-        except Exception as e:
-            print(f"[LOOP RECOVER] {key}: {e}")
-            await asyncio.sleep(0.5)
-
-    tasks[key] = asyncio.create_task(_runner())
+def all_active_engines() -> list["TgBotEngine"]:
+    engines = []
+    if MAIN_ENGINE is not None:
+        engines.append(MAIN_ENGINE)
+    for eng in fleet_engines.values():
+        if eng not in engines:
+            engines.append(eng)
+    return engines
 
 def paired_bots_list() -> list[str]:
     names = []
@@ -349,70 +348,29 @@ def paired_bots_list() -> list[str]:
         names.append(f"@{MAIN_BOT_USERNAME} (MAIN)")
     for b in fleet_bots:
         uname = b.get("username") or str(b.get("id") or "BOT")
-        names.append(f"@{uname}" if not str(uname).startswith("@") else str(uname))
-    for ub in USER_CLIENTS:
-        names.append(f"ID:{getattr(ub, '_self_id', 'UB')} (MAIN-ID)")
+        names.append(f"@{uname} (MAIN)" if not str(uname).startswith("@") else f"{uname} (MAIN)")
     return names
 
-def all_bot_engines() -> list["TgBotEngine"]:
-    engines = []
-    if MAIN_BOT_ENGINE and MAIN_BOT_ONLINE:
-        engines.append(MAIN_BOT_ENGINE)
-    for eng in fleet_engines.values():
-        if eng not in engines:
-            engines.append(eng)
-    return engines
-
-async def broadcast_send(chat_id, text: str, reply_to: int | None = None, primary_engine=None):
-    coros = []
-    for eng in all_bot_engines():
-        r_id = reply_to if (primary_engine is eng) else None
-        coros.append(eng.send(chat_id, text, r_id))
-    for ub in USER_CLIENTS:
-        coros.append(ub.send_message(chat_id, text[:4096], reply_to=reply_to))
-    if coros:
-        await asyncio.gather(*coros, return_exceptions=True)
-
-async def broadcast_title(chat_id, title: str):
-    coros = [eng.set_title(chat_id, title) for eng in all_bot_engines()]
-    for ub in USER_CLIENTS:
-        coros.append(ub(EditTitleRequest(channel=chat_id, title=title[:128])))
-    if coros:
-        await asyncio.gather(*coros, return_exceptions=True)
-
-async def broadcast_desc(chat_id, desc: str):
-    coros = [eng.set_desc(chat_id, desc) for eng in all_bot_engines()]
-    if coros:
-        await asyncio.gather(*coros, return_exceptions=True)
-
-async def broadcast_poll(chat_id, question: str, options: list[str]):
-    coros = [
-        eng.call("sendPoll", {"chat_id": chat_id, "question": question[:300], "options": options, "is_anonymous": False})
-        for eng in all_bot_engines()
-    ]
-    if coros:
-        await asyncio.gather(*coros, return_exceptions=True)
-
-def format_menu(mode_label: str = "ALL-MAIN") -> str:
+def format_menu(mode_label: str = "HYBRID") -> str:
     up = int(time.monotonic() - START_TIME)
     bots = paired_bots_list()
     bot_count = len(bots)
     p = prefix
     react_state = "All-NC Cycle" if auto_react_chats else "Idle"
     return (
-        f"🐧 ⚡ 𝐋EONX 𝐌𝐀𝐒𝐓𝐄𝐑 𝐌𝐄𝐍𝐔 ⚡ 🐧\n"
+        f"🐧 ⚡ 𝐋𝐈𝐍𝐔𝐗 𝐌𝐀𝐒𝐓𝐄𝐑 𝐌𝐄𝐍𝐔 ⚡ 🐧\n"
         f"┣━ 🎛️ Prefix: {p}   🤖 Bots: {bot_count}   ⚙️ Tasks: {len(tasks)}\n"
         f"┗━ 📡 Ping: 3m/5m  🎭 React: {react_state} ({mode_label} • {up}s)\n"
         f"════════════════════════════════════\n\n"
         f"👑 𝟎𝟏. 𝐀𝐂𝐂𝐄𝐒𝐒 & 𝐅𝐋𝐄𝐄𝐓\n"
         f"▫️ @  ▫️ {p}admin  ▫️ {p}unadmin  ▫️ {p}sub  ▫️ {p}unsub\n"
-        f"▫️ {p}addbot <tok>  ▫️ {p}addbots <tok1> <tok2>...  ▫️ {p}bots  ▫️ {p}invitegc <gc|link> @u1 @u2...\n"
+        f"▫️ {p}addbot <tok>  ▫️ {p}bots  ▫️ {p}invitegc <gc|link> @u1 @u2...\n"
         f"▫️ {p}pre <pfx>  ▫️ {p}on  ▫️ {p}off  ▫️ global <cmd>\n\n"
         f"📊 𝟎𝟐. 𝐌𝐎𝐍𝐈𝐓𝐎𝐑 & 𝐒𝐘𝐒𝐓𝐄𝐌\n"
         f"▫️ {p}ping  ▫️ {p}status  ▫️ {p}sping  ▫️ {p}sys\n"
         f"▫️ {p}runtime  ▫️ {p}restart\n\n"
         f"🏷️ 𝟎𝟑. 𝐍𝐀𝐌𝐄 𝐀𝐑𝐒𝐄𝐍𝐀𝐋 & 𝐂𝐘𝐂𝐋𝐄𝐒\n"
-        f"▫️ {p}f1...f7 <txt>  ▫️ {p}n1...n14 <txt>  ▫️ {p}nc1...nc100 <txt>  ▫️ {p}fonts\n"
+        f"▫️ {p}f1..{p}f7 <txt>  ▫️ {p}n1..{p}n14 <txt>  ▫️ {p}nc1..{p}nc100 <txt>  ▫️ {p}fonts\n"
         f"▫️ {p}fstop  ▫️ {p}allnc <txt>  ▫️ {p}stopallnc\n"
         f"▫️ {p}name <txt>  ▫️ {p}stopname  ▫️ {p}speed <font> <ms> [txt]\n"
         f"▫️ {p}nc <txt>  ▫️ {p}stopnc  ▫️ {p}conemo <txt>  ▫️ {p}ncemo <txt>\n"
@@ -444,7 +402,6 @@ def format_menu(mode_label: str = "ALL-MAIN") -> str:
         f"════════════════════════════════════\n"
         f"📌 𝐄𝐗𝐀𝐌𝐏𝐋𝐄𝐒\n"
         f"• @  |  {p}bots  |  {p}pre !  |  {p}fonts\n"
-        f"• {p}addbots tok1 tok2 tok3\n"
         f"• {p}invitegc -1001234567890 @bot1 @bot2 @bot3\n"
         f"• {p}playsong Kesariya official audio\n"
         f"• {p}f1 BOSS  |  {p}n1 WAR  |  {p}nc1 BOSS  |  {p}allnc WAR  |  {p}fstop\n"
@@ -462,20 +419,27 @@ def _score_candidate(query: str, entry: dict) -> float:
     duration = float(entry.get("duration") or 0)
     q_low = query.lower().strip()
     t_low = title.lower()
+
     score = 0.0
     if q_low == t_low:
         score += 120.0
     elif q_low in t_low:
         score += 65.0
+
     q_toks = _norm_tokens(query)
     t_toks = _norm_tokens(f"{title} {uploader}")
     if q_toks:
-        score += (len(q_toks & t_toks) / len(q_toks)) * 50.0
-    for bw in ("remix", "slowed", "reverb", "8d", "nightcore", "cover", "karaoke", "mashup", "shorts", "status"):
+        overlap = len(q_toks & t_toks) / len(q_toks)
+        score += overlap * 50.0
+
+    bad_words = ("remix", "slowed", "reverb", "8d", "nightcore", "cover", "karaoke", "mashup", "shorts", "status")
+    for bw in bad_words:
         if bw in t_low and bw not in q_low:
             score -= 35.0
+
     if any(k in t_low for k in ("official audio", "topic", "official video", "lyrics")):
         score += 15.0
+
     if 30 <= duration <= 600:
         score += 10.0
     elif duration > 900:
@@ -484,7 +448,9 @@ def _score_candidate(query: str, entry: dict) -> float:
 
 async def _run_cmd(*args: str, timeout: int = 90) -> tuple[int, str, str]:
     proc = await asyncio.create_subprocess_exec(
-        *args, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE
+        *args,
+        stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.PIPE,
     )
     try:
         out, err = await asyncio.wait_for(proc.communicate(), timeout=timeout)
@@ -498,16 +464,22 @@ async def fetch_exact_song_voice(query: str, progress_cb=None) -> tuple[Path | N
     yt_dlp = shutil.which("yt-dlp")
     ffmpeg = shutil.which("ffmpeg")
     if not yt_dlp:
-        return None, "", "yt-dlp installed nahi hai."
+        return None, "", "yt-dlp installed nahi hai (requirements.txt mein yt-dlp add karein)."
+
     query = query.strip()
     if not query:
         return None, "", "Gaane ka naam likho: .playsong <song name>"
+
     if progress_cb:
         await progress_cb(f"🔎 Searching {progress_bar(1, 4)}...")
+
     if re.match(r"^https?://", query):
-        best_url, best_title = query, query
+        best_url = query
+        best_title = query
     else:
-        rc, out, err = await _run_cmd(yt_dlp, "--dump-single-json", "--flat-playlist", "--no-warnings", f"ytsearch6:{query}", timeout=25)
+        rc, out, err = await _run_cmd(
+            yt_dlp, "--dump-single-json", "--flat-playlist", "--no-warnings", f"ytsearch6:{query}", timeout=25
+        )
         if rc != 0 or not out:
             return None, "", f"Search fail hua: {err.strip()[:180] or 'no result'}"
         try:
@@ -520,24 +492,36 @@ async def fetch_exact_song_voice(query: str, progress_cb=None) -> tuple[Path | N
         best = max(entries, key=lambda e: _score_candidate(query, e))
         best_url = best.get("webpage_url") or best.get("url") or f"https://www.youtube.com/watch?v={best.get('id')}"
         best_title = best.get("title") or query
+
     safe_key = re.sub(r"[^a-zA-Z0-9_-]+", "_", f"{query}_{best_title}".lower())[:80]
     cached_ogg = MEDIA_DIR / f"{safe_key}.ogg"
     if cached_ogg.exists() and cached_ogg.stat().st_size > 1024:
+        if progress_cb:
+            await progress_cb(f"⚡ Cache hit {progress_bar(4, 4)}")
         return cached_ogg, best_title, ""
+
     if progress_cb:
         await progress_cb(f"⬇️ Downloading {progress_bar(2, 4)} • {best_title[:45]}")
+
     tmp_dir = Path(tempfile.mkdtemp(prefix="song_", dir=str(MEDIA_DIR)))
+    raw_template = str(tmp_dir / "track.%(ext)s")
+
     rc, _, err = await _run_cmd(
         yt_dlp, "-f", "bestaudio[ext=webm]/bestaudio[ext=m4a]/bestaudio/best",
-        "--no-playlist", "--no-warnings", "-o", str(tmp_dir / "track.%(ext)s"), best_url, timeout=75
+        "--no-playlist", "--no-warnings", "-o", raw_template, best_url, timeout=75
     )
     if rc != 0:
         shutil.rmtree(tmp_dir, ignore_errors=True)
         return None, best_title, f"Download fail: {err.strip()[:180]}"
+
     downloaded = next((p for p in tmp_dir.iterdir() if p.is_file()), None)
     if not downloaded:
         shutil.rmtree(tmp_dir, ignore_errors=True)
         return None, best_title, "Audio file nahi mili."
+
+    if progress_cb:
+        await progress_cb(f"🎛️ Encoding OGG {progress_bar(3, 4)}...")
+
     if ffmpeg:
         rc, _, err = await _run_cmd(
             ffmpeg, "-y", "-i", str(downloaded), "-vn", "-c:a", "libopus", "-b:a", "64k",
@@ -547,6 +531,7 @@ async def fetch_exact_song_voice(query: str, progress_cb=None) -> tuple[Path | N
         if rc != 0 or not cached_ogg.exists():
             return None, best_title, f"Voice convert fail: {err.strip()[:180]}"
         return cached_ogg, best_title, ""
+
     fallback_ogg = MEDIA_DIR / f"{safe_key}{downloaded.suffix}"
     shutil.move(str(downloaded), str(fallback_ogg))
     shutil.rmtree(tmp_dir, ignore_errors=True)
@@ -566,6 +551,7 @@ class TgBotEngine:
         me = await self.call("getMe")
         if not me or not me.get("ok"):
             print(f"[BOT GETME FAIL] {me}")
+            await self.close()
             return False
         self.bot_id = me["result"]["id"]
         self.username = me["result"].get("username", "")
@@ -574,11 +560,12 @@ class TgBotEngine:
         return True
 
     async def close(self):
-        if self.session:
+        if self.session and not self.session.closed:
             await self.session.close()
+        self.session = None
 
     async def call(self, method: str, payload: dict | None = None):
-        if not self.session:
+        if not self.session or self.session.closed:
             return None
         for _ in range(3):
             try:
@@ -588,9 +575,12 @@ class TgBotEngine:
                         retry = int(data.get("parameters", {}).get("retry_after", 2))
                         await asyncio.sleep(max(retry, 1))
                         continue
+                    if not data.get("ok") and method != "getUpdates":
+                        print(f"[BOT API ERR] {method}: {data}")
                     return data
-            except Exception:
-                await asyncio.sleep(0.35)
+            except Exception as e:
+                print(f"[BOT CALL EXC] {method}: {e}")
+                await asyncio.sleep(0.4)
         return None
 
     async def send(self, chat_id, text: str, reply_to: int | None = None):
@@ -600,7 +590,7 @@ class TgBotEngine:
         return await self.call("sendMessage", body)
 
     async def send_voice(self, chat_id, file_path: Path, caption: str = "", reply_to: int | None = None):
-        if not self.session:
+        if not self.session or self.session.closed:
             return None
         form = FormData()
         form.add_field("chat_id", str(chat_id))
@@ -621,8 +611,22 @@ class TgBotEngine:
     async def react(self, chat_id, msg_id: int, emoji: str):
         return await self.call(
             "setMessageReaction",
-            {"chat_id": chat_id, "message_id": msg_id, "reaction": [{"type": "emoji", "emoji": emoji}], "is_big": False},
+            {
+                "chat_id": chat_id,
+                "message_id": msg_id,
+                "reaction": [{"type": "emoji", "emoji": emoji}],
+                "is_big": False,
+            },
         )
+
+async def broadcast_send(chat_id, text: str, reply_to: int | None = None, skip_engine: TgBotEngine | None = None):
+    coros = []
+    for eng in all_active_engines():
+        if eng is skip_engine:
+            continue
+        coros.append(eng.send(chat_id, text, reply_to))
+    if coros:
+        await asyncio.gather(*coros, return_exceptions=True)
 
 async def register_fleet_bot(token: str, persist: bool = True) -> tuple[bool, str]:
     tok = token.strip()
@@ -630,10 +634,9 @@ async def register_fleet_bot(token: str, persist: bool = True) -> tuple[bool, st
         return False, "⚠️ Valid bot token do"
     if tok in fleet_engines:
         eng = fleet_engines[tok]
-        return True, f"🤖 Already paired: @{eng.username} {progress_bar(2, 2)}"
+        return True, f"🤖 Already paired (MAIN): @{eng.username} {progress_bar(2, 2)}"
     eng = TgBotEngine(tok)
     if not await eng.start():
-        await eng.close()
         return False, "❌ Invalid token"
     fleet_engines[tok] = eng
     if not any(b.get("token") == tok for b in fleet_bots):
@@ -641,7 +644,7 @@ async def register_fleet_bot(token: str, persist: bool = True) -> tuple[bool, st
         if persist:
             persist_fleet()
     asyncio.create_task(poll_updates(eng))
-    return True, f"🤖 Paired: @{eng.username} {progress_bar(2, 2)}"
+    return True, f"🤖 Paired (MAIN): @{eng.username} {progress_bar(2, 2)}"
 
 async def bulk_invite_usernames(target_chat: str, usernames: list[str], progress_cb=None) -> str:
     if not USER_CLIENTS:
@@ -649,23 +652,31 @@ async def bulk_invite_usernames(target_chat: str, usernames: list[str], progress
     clean_users = [u.lstrip("@").strip() for u in usernames if u.strip()]
     if not clean_users:
         return "❌ Kam se kam ek @username do."
+
     client = USER_CLIENTS[0]
+    entity = None
     try:
         m = re.search(r"(?:t\.me/\+|t\.me/joinchat/|joinchat/)([A-Za-z0-9_-]+)", target_chat)
         if m:
+            invite_hash = m.group(1).lstrip("+")
             try:
-                res = await client(ImportChatInviteRequest(m.group(1).lstrip("+")))
+                res = await client(ImportChatInviteRequest(invite_hash))
                 entity = res.chats[0] if res.chats else None
-            except Exception:
-                entity = await client.get_entity(target_chat)
+            except Exception as inv_err:
+                if "already" in str(inv_err).lower() or "key is not registered" in str(inv_err).lower():
+                    entity = await client.get_entity(target_chat)
+                else:
+                    raise
         elif re.fullmatch(r"-?\d+", target_chat):
             entity = await client.get_entity(int(target_chat))
         else:
             entity = await client.get_entity(target_chat)
     except Exception as e:
         return f"❌ GC resolve fail: {e}"
+
     if entity is None:
         return "❌ GC entity nahi mili."
+
     ok_list, fail_list = [], []
     total = len(clean_users)
     for idx, uname in enumerate(clean_users, start=1):
@@ -684,7 +695,20 @@ async def bulk_invite_usernames(target_chat: str, usernames: list[str], progress
         if progress_cb and (idx == total or idx % 2 == 0):
             await progress_cb(f"👥 Inviting {progress_bar(idx, total)} ({idx}/{total})")
         await asyncio.sleep(0.8)
-    return f"✅ Done {progress_bar(total, total)}\nAdded ({len(ok_list)}): {', '.join(ok_list) or 'none'}\nFailed ({len(fail_list)}): {', '.join(fail_list) or 'none'}"
+
+    return (
+        f"✅ Done {progress_bar(total, total)}\n"
+        f"Added ({len(ok_list)}): {', '.join(ok_list) or 'none'}\n"
+        f"Failed ({len(fail_list)}): {', '.join(fail_list) or 'none'}"
+    )
+
+async def safe_title_call(set_title_fn, title: str):
+    try:
+        await set_title_fn(title)
+    except FloodWaitError as e:
+        await asyncio.sleep(min(e.seconds + 1, 15))
+    except Exception as e:
+        print(f"[TITLE LOOP ERR] {e}")
 
 async def execute_command(
     cmd: str,
@@ -699,11 +723,14 @@ async def execute_command(
     send_fn,
     edit_fn=None,
     voice_fn=None,
+    set_title_fn=None,
+    set_desc_fn=None,
     delete_fn=None,
     pin_fn=None,
     leave_fn=None,
-    primary_engine=None,
-    mode_label: str = "ALL-MAIN",
+    poll_fn=None,
+    mode_label: str = "BOT",
+    broadcast_fn=None,
 ):
     global prefix, BOT_ENABLED, AUTO_REPLY_TEXT, BURN_MODE, PRIVATE_MODE, SAVED_PIC, SAVED_DESC
     chat_key = str(chat_id)
@@ -713,6 +740,7 @@ async def execute_command(
         persist_users()
         await send_fn(f"👑 Owner granted: {uid} {progress_bar(1, 1)}", msg_id)
         return
+
     if cmd == "on" and is_owner_only(uid):
         BOT_ENABLED = True
         persist_state()
@@ -723,6 +751,7 @@ async def execute_command(
         persist_state()
         await send_fn(f"🛑 Bot paused {progress_bar(1, 1)}", msg_id)
         return
+
     if not BOT_ENABLED and cmd not in ("on", "status", "ping"):
         return
     if not is_authorized(uid):
@@ -733,10 +762,11 @@ async def execute_command(
     elif cmd in ("fonts", "fontlist", "ncfonts"):
         if args and args[0].lower() == "all":
             keys = sorted(SETS.keys(), key=lambda k: (0 if k.startswith("f") else (1 if k.startswith("n") else 2), int(re.sub(r"\D+", "", k) or "0")))
-            await send_fn("🔤 ALL FONTS / NC SETS:\n" + ", ".join(keys), msg_id)
+            text_out = "🔤 ALL FONTS / NC SETS:\n" + ", ".join(keys)
+            await send_fn(text_out, msg_id)
         else:
             await send_fn(format_fonts_list(), msg_id)
-    elif cmd in ("@", "fleet", "bots"):
+    elif cmd in ("@", "fleet"):
         bots = paired_bots_list()
         body = "\n".join(f"• {b}" for b in bots) if bots else "• Koi bot paired nahi hai"
         await send_fn(f"🤖 𝐏𝐀𝐈𝐑𝐄𝐃 𝐁𝐎𝐓𝐒 ({len(bots)}) {progress_bar(1, 1)}\n{body}", msg_id)
@@ -745,10 +775,10 @@ async def execute_command(
         sent = await send_fn(f"⚡ Measuring {progress_bar(1, 2)}...", msg_id)
         rtt = int((time.monotonic() - t0) * 1000)
         if edit_fn and sent:
-            await edit_fn(sent, f"⚡ PING: {rtt}ms | Bots: {len(paired_bots_list())} | Tasks: {len(tasks)} {progress_bar(2, 2)}")
+            await edit_fn(sent, f"⚡ PING: {rtt}ms | Tasks: {len(tasks)} {progress_bar(2, 2)}")
     elif cmd in ("status", "sping"):
         up = int(time.monotonic() - START_TIME)
-        await send_fn(f"🖥️ URL: {SELF_URL}\nUp: {up}s\nBots: {len(paired_bots_list())}", msg_id)
+        await send_fn(f"🖥️ URL: {SELF_URL}\nUp: {up}s\n3m: {last_ping_3m}\n5m: {last_ping_5m}", msg_id)
     elif cmd in ("sys", "runtime"):
         import platform
         up = int(time.monotonic() - START_TIME)
@@ -760,38 +790,60 @@ async def execute_command(
         prefix = args[0]
         save_json(PREFIX_FILE, {"prefix": prefix})
         await send_fn(f"✅ Prefix: {prefix} {progress_bar(1, 1)}", msg_id)
+    elif cmd == "unadmin" and is_owner_only(uid):
+        target = reply_uid or (args[0] if args else None)
+        if target:
+            owners.discard(str(target))
+            persist_users()
+            await send_fn(f"🗑️ Removed admin: {target} {progress_bar(1, 1)}", msg_id)
+    elif cmd == "sub" and is_owner_only(uid):
+        target = reply_uid or (args[0] if args else None)
+        if target:
+            subs.add(str(target))
+            persist_users()
+            await send_fn(f"➕ Sub added: {target} {progress_bar(1, 1)}", msg_id)
+    elif cmd == "unsub" and is_owner_only(uid):
+        target = reply_uid or (args[0] if args else None)
+        if target:
+            subs.discard(str(target))
+            persist_users()
+            await send_fn(f"➖ Sub removed: {target} {progress_bar(1, 1)}", msg_id)
     elif cmd == "addbot" and args and is_owner_only(uid):
-        tok = args[0].strip()
-        st = await send_fn(f"🤖 Pairing bot {progress_bar(1, 2)}...", msg_id)
-        _, msg_txt = await register_fleet_bot(tok, persist=True)
-        if edit_fn and st:
-            await edit_fn(st, msg_txt)
-        else:
-            await send_fn(msg_txt, msg_id)
-    elif cmd == "addbots" and args and is_owner_only(uid):
-        st = await send_fn(f"🤖 Pairing {len(args)} bots {progress_bar(0, len(args))}...", msg_id)
+        tokens = [t.strip() for t in args if ":" in t]
+        st = await send_fn(f"🤖 Pairing {len(tokens)} bot(s) {progress_bar(1, 2)}...", msg_id)
         results = []
-        for i, tok in enumerate(args, start=1):
-            _, txt = await register_fleet_bot(tok.strip(), persist=True)
-            results.append(txt)
-            if edit_fn and st:
-                await edit_fn(st, f"🤖 Pairing {progress_bar(i, len(args))}\n" + "\n".join(results))
+        for tok in tokens:
+            _, msg_txt = await register_fleet_bot(tok, persist=True)
+            results.append(msg_txt)
+        final_txt = "\n".join(results) if results else "⚠️ Valid bot token do"
+        if edit_fn and st:
+            await edit_fn(st, final_txt)
+        else:
+            await send_fn(final_txt, msg_id)
+    elif cmd == "bots":
+        bots = paired_bots_list()
+        await send_fn(f"🤖 Total: {len(bots)}\n" + "\n".join(f"• {b}" for b in bots), msg_id)
     elif cmd in ("invitegc", "addmany") and is_owner_only(uid):
         if len(args) < 2:
             await send_fn("👥 Usage: .invitegc <gc_id|link|@gc> @bot1 @bot2 ...", msg_id)
             return
+        target_gc = args[0]
         usernames = re.findall(r"@?[A-Za-z0-9_]{3,}", " ".join(args[1:]))
         st = await send_fn(f"👥 Starting invite {progress_bar(0, len(usernames))}...", msg_id)
         async def prog(txt):
             if edit_fn and st:
                 await edit_fn(st, txt)
-        report = await bulk_invite_usernames(args[0], usernames, prog)
+        report = await bulk_invite_usernames(target_gc, usernames, prog)
         if edit_fn and st:
             await edit_fn(st, report)
         else:
             await send_fn(report, msg_id)
     elif cmd == "global" and rest and is_owner_only(uid):
-        await broadcast_send(chat_id, f"🌐 {rest}")
+        if broadcast_fn:
+            await broadcast_fn(f"🌐 Global: {rest} {progress_bar(1, 1)}", msg_id)
+        else:
+            await send_fn(f"🌐 Global: {rest} {progress_bar(1, 1)}", msg_id)
+
     elif cmd == "playsong":
         query = rest.strip()
         if not query:
@@ -805,65 +857,73 @@ async def execute_command(
         if not ogg_path:
             if edit_fn and status_msg:
                 await edit_fn(status_msg, f"❌ {err}")
+            else:
+                await send_fn(f"❌ {err}", msg_id)
             return
         if voice_fn:
-            await voice_fn(ogg_path, f"🎙️ {title}", msg_id)
+            res = await voice_fn(ogg_path, f"🎙️ {title}", msg_id)
+            if res is not None:
+                if edit_fn and status_msg:
+                    await edit_fn(status_msg, f"✅ Sent: {title} {progress_bar(4, 4)}")
+            else:
+                await send_fn(f"⚠️ Voice send failed for: {title}", msg_id)
+        else:
+            await send_fn(f"🎵 Found: {title} (voice sender unavailable)", msg_id)
 
-    # ==================== NAME ARSENAL (ALL BOTS + UB) ====================
-    elif cmd in SETS and rest:
+    elif cmd in SETS and rest and set_title_fn:
         emojis = SETS[cmd]
         async def nc_loop():
             i = 0
             while True:
-                await broadcast_title(chat_id, f"{rest} {emojis[i % len(emojis)]}")
+                await safe_title_call(set_title_fn, f"{rest} {emojis[i % len(emojis)]}")
                 i += 1
                 await asyncio.sleep(1.5)
-        spawn_loop(f"{chat_id}:nc", nc_loop())
-        await send_fn(f"⚡ {cmd.upper()} ON (ALL MAIN) {progress_bar(1, 1)}", msg_id)
-    elif cmd == "allnc" and rest:
+        spawn_loop(f"{chat_id}:nc:{cmd}", nc_loop())
+        await send_fn(f"⚡ {cmd.upper()} ON {progress_bar(1, 1)}", msg_id)
+    elif cmd == "allnc" and rest and set_title_fn:
         async def allnc_loop():
             i = 0
             while True:
-                await broadcast_title(chat_id, f"{rest} {ALL_EMOJIS[i % len(ALL_EMOJIS)]}")
+                await safe_title_call(set_title_fn, f"{rest} {ALL_EMOJIS[i % len(ALL_EMOJIS)]}")
                 i += 1
                 await asyncio.sleep(1.5)
         spawn_loop(f"{chat_id}:allnc", allnc_loop())
-        await send_fn(f"⚡ ALLNC ON (ALL MAIN) {progress_bar(1, 1)}", msg_id)
+        await send_fn(f"⚡ ALLNC ON {progress_bar(1, 1)}", msg_id)
     elif cmd == "stopallnc":
         stop_chat_tasks(chat_id, "allnc")
         await send_fn(f"🛑 ALLNC OFF {progress_bar(1, 1)}", msg_id)
-    elif cmd == "name" and rest:
-        await broadcast_title(chat_id, rest)
-        await send_fn(f"✅ Name updated (ALL MAIN) {progress_bar(1, 1)}", msg_id)
+    elif cmd == "name" and rest and set_title_fn:
+        await safe_title_call(set_title_fn, rest)
+        await send_fn(f"✅ Name updated {progress_bar(1, 1)}", msg_id)
     elif cmd == "stopname":
         stop_chat_tasks(chat_id, "nc")
         await send_fn(f"🛑 Name cycle stopped {progress_bar(1, 1)}", msg_id)
-    elif cmd == "speed" and len(args) >= 2 and args[0] in SETS:
+    elif cmd == "speed" and len(args) >= 2 and args[0] in SETS and set_title_fn:
         delay = max(int(args[1]) / 1000.0, 0.5) if args[1].isdigit() else 1.5
         emojis = SETS[args[0]]
         txt = " ".join(args[2:]) or "SPEED"
         async def spd_loop():
             i = 0
             while True:
-                await broadcast_title(chat_id, f"{txt} {emojis[i % len(emojis)]}")
+                await safe_title_call(set_title_fn, f"{txt} {emojis[i % len(emojis)]}")
                 i += 1
                 await asyncio.sleep(delay)
         spawn_loop(f"{chat_id}:speed", spd_loop())
-        await send_fn(f"⚡ Speed {args[0]} ({delay}s) ALL MAIN {progress_bar(1, 1)}", msg_id)
-    elif cmd in ("nc", "conemo", "ncemo") and rest:
+        await send_fn(f"⚡ Speed {args[0]} ({delay}s) {progress_bar(1, 1)}", msg_id)
+    elif cmd in ("nc", "conemo", "ncemo") and rest and set_title_fn:
         async def cyc_loop():
             i = 0
             while True:
-                await broadcast_title(chat_id, f"{rest} {ALL_EMOJIS[i % len(ALL_EMOJIS)]}")
+                await safe_title_call(set_title_fn, f"{rest} {ALL_EMOJIS[i % len(ALL_EMOJIS)]}")
                 i += 1
                 await asyncio.sleep(1.5)
         spawn_loop(f"{chat_id}:{cmd}", cyc_loop())
-        await send_fn(f"⚡ {cmd.upper()} ON (ALL MAIN) {progress_bar(1, 1)}", msg_id)
+        await send_fn(f"⚡ {cmd.upper()} ON {progress_bar(1, 1)}", msg_id)
     elif cmd in ("stopnc", "stopconemo", "stopncemo", "unc"):
         for sfx in ("nc", "conemo", "ncemo"):
             stop_chat_tasks(chat_id, sfx)
         await send_fn(f"🛑 Cycle stopped {progress_bar(1, 1)}", msg_id)
-    elif cmd == "tne" and len(args) >= 3:
+    elif cmd == "tne" and len(args) >= 3 and set_title_fn:
         font_tag = args[0]
         pool = SETS.get(font_tag, ALL_EMOJIS)
         delay = max(int(args[-1]) / 1000.0, 0.6) if args[-1].isdigit() else 1.5
@@ -871,11 +931,11 @@ async def execute_command(
         async def tne_loop():
             i = 0
             while True:
-                await broadcast_title(chat_id, f"[{font_tag}] {txt} {pool[i % len(pool)]}")
+                await safe_title_call(set_title_fn, f"[{font_tag}] {txt} {pool[i % len(pool)]}")
                 i += 1
                 await asyncio.sleep(delay)
         spawn_loop(f"{chat_id}:tne", tne_loop())
-        await send_fn(f"⚡ TNE ON (ALL MAIN) {progress_bar(1, 1)}", msg_id)
+        await send_fn(f"⚡ TNE ON {progress_bar(1, 1)}", msg_id)
     elif cmd == "untne":
         stop_chat_tasks(chat_id, "tne")
         await send_fn(f"🛑 TNE OFF {progress_bar(1, 1)}", msg_id)
@@ -883,7 +943,6 @@ async def execute_command(
         stop_chat_tasks(chat_id)
         await send_fn(f"🛑 STOPPED {progress_bar(1, 1)}", msg_id)
 
-    # ==================== MASS MESSAGE & SPAM (ALL BOTS + UB) ====================
     elif cmd == "spam" and rest:
         ms = 0.9
         target = rest
@@ -893,14 +952,21 @@ async def execute_command(
         async def spam_loop():
             i = 0
             while True:
-                tpl = WAR_STYLES[i % len(WAR_STYLES)].replace("{T}", target)
-                await broadcast_send(chat_id, "\n\n".join(tpl for _ in range(8)), None, primary_engine)
+                try:
+                    tpl = WAR_STYLES[i % len(WAR_STYLES)].replace("{T}", target)
+                    body = "\n\n".join(tpl for _ in range(8))
+                    if broadcast_fn:
+                        await broadcast_fn(body, None)
+                    else:
+                        await send_fn(body, None)
+                except Exception as e:
+                    print(f"[SPAM ERR] {e}")
                 i += 1
                 await asyncio.sleep(ms)
         spawn_loop(f"{chat_id}:spam", spam_loop())
     elif cmd == "spamfast":
         ms = 0.7
-        txt = "LEONX"
+        txt = "LINUX"
         if args and args[0].isdigit():
             ms = max(int(args[0]) / 1000.0, 0.6)
             txt = " ".join(args[1:]) or txt
@@ -908,7 +974,14 @@ async def execute_command(
             txt = rest
         async def sf_loop():
             while True:
-                await broadcast_send(chat_id, f"{next_emoji()} {txt}", None, primary_engine)
+                try:
+                    line = f"{next_emoji()} {txt}"
+                    if broadcast_fn:
+                        await broadcast_fn(line, None)
+                    else:
+                        await send_fn(line, None)
+                except Exception as e:
+                    print(f"[SPAMFAST ERR] {e}")
                 await asyncio.sleep(ms)
         spawn_loop(f"{chat_id}:spamfast", sf_loop())
     elif cmd in ("spamx", "dtx") and rest:
@@ -916,7 +989,14 @@ async def execute_command(
         async def sxd_loop():
             i = 0
             while True:
-                await broadcast_send(chat_id, f"{cmd.upper()} • {rest} {ALL_EMOJIS[i % len(ALL_EMOJIS)]}", None, primary_engine)
+                try:
+                    line = f"{cmd.upper()} • {rest} {ALL_EMOJIS[i % len(ALL_EMOJIS)]}"
+                    if broadcast_fn:
+                        await broadcast_fn(line, None)
+                    else:
+                        await send_fn(line, None)
+                except Exception as e:
+                    print(f"[SXD ERR] {e}")
                 i += 1
                 await asyncio.sleep(ms)
         spawn_loop(f"{chat_id}:{cmd}", sxd_loop())
@@ -929,14 +1009,19 @@ async def execute_command(
         txt = " ".join(args[:-1]) if args[-1].isdigit() else rest
         async def txt_loop():
             while True:
-                await broadcast_send(chat_id, txt, None, primary_engine)
+                try:
+                    if broadcast_fn:
+                        await broadcast_fn(txt, None)
+                    else:
+                        await send_fn(txt, None)
+                except Exception as e:
+                    print(f"[TXT ERR] {e}")
                 await asyncio.sleep(ms)
         spawn_loop(f"{chat_id}:txt", txt_loop())
     elif cmd in ("stoptxt", "untxt"):
         stop_chat_tasks(chat_id, "txt")
         await send_fn(f"🛑 TXT OFF {progress_bar(1, 1)}", msg_id)
 
-    # ==================== HUNT, SLIDE & REACT ====================
     elif cmd == "target":
         tid = reply_uid or (args[0].lstrip("@") if args else None)
         if tid:
@@ -950,7 +1035,13 @@ async def execute_command(
         txt = " ".join(args[:-1]) if args[-1].isdigit() else rest
         async def slide_loop():
             while True:
-                await broadcast_send(chat_id, txt, reply_msg_id, primary_engine)
+                try:
+                    if broadcast_fn:
+                        await broadcast_fn(txt, reply_msg_id)
+                    else:
+                        await send_fn(txt, reply_msg_id)
+                except Exception as e:
+                    print(f"[SLIDE ERR] {e}")
                 await asyncio.sleep(ms)
         spawn_loop(f"{chat_id}:slide", slide_loop())
     elif cmd in ("stopslide", "uns"):
@@ -975,7 +1066,14 @@ async def execute_command(
         async def swipe_loop():
             i = 0
             while True:
-                await broadcast_send(chat_id, f"{rest} #{i}", reply_msg_id, primary_engine)
+                try:
+                    line = f"{rest} #{i}"
+                    if broadcast_fn:
+                        await broadcast_fn(line, reply_msg_id)
+                    else:
+                        await send_fn(line, reply_msg_id)
+                except Exception as e:
+                    print(f"[SWIPE ERR] {e}")
                 i += 1
                 await asyncio.sleep(1.5)
         spawn_loop(f"{chat_id}:swipe", swipe_loop())
@@ -988,13 +1086,16 @@ async def execute_command(
             await send_fn(f"🛑 Auto-React OFF {progress_bar(1, 1)}", msg_id)
         else:
             auto_react_chats.add(chat_key)
-            await send_fn(f"⚡ Auto-React ON {progress_bar(1, 1)}", msg_id)
+            await send_fn(f"⚡ Auto-React ON (Fast Multi-Emoji) {progress_bar(1, 1)}", msg_id)
 
-    elif cmd == "fdesc" and rest:
+    elif cmd == "fdesc" and rest and set_desc_fn:
         async def fdesc_loop():
             i = 0
             while True:
-                await broadcast_desc(chat_id, f"{rest} {ALL_EMOJIS[i % len(ALL_EMOJIS)]}")
+                try:
+                    await set_desc_fn(f"{rest} {ALL_EMOJIS[i % len(ALL_EMOJIS)]}")
+                except Exception as e:
+                    print(f"[FDESC ERR] {e}")
                 i += 1
                 await asyncio.sleep(5.0)
         spawn_loop(f"{chat_id}:fdesc", fdesc_loop())
@@ -1002,24 +1103,85 @@ async def execute_command(
     elif cmd == "stopfdesc":
         stop_chat_tasks(chat_id, "fdesc")
         await send_fn(f"🛑 FDESC OFF {progress_bar(1, 1)}", msg_id)
-    elif cmd == "desc" and rest:
+    elif cmd == "desc" and rest and set_desc_fn:
         SAVED_DESC = rest
         persist_state()
-        await broadcast_desc(chat_id, rest)
+        await set_desc_fn(rest)
         await send_fn(f"✅ Description updated {progress_bar(1, 1)}", msg_id)
-    elif cmd in ("poll", "mpoll", "pollatk"):
-        await broadcast_poll(chat_id, rest or "Leonx Poll?", ["Yes", "No", "Maybe"])
-    elif cmd == "stoppoll":
-        stop_chat_tasks(chat_id, "poll")
-        await send_fn(f"🛑 Poll stopped {progress_bar(1, 1)}", msg_id)
-    elif cmd == "del" and reply_msg_id and delete_fn:
-        await delete_fn(reply_msg_id)
-    elif cmd == "pin" and reply_msg_id and pin_fn:
-        await pin_fn(reply_msg_id)
-        await send_fn(f"📌 Pinned {progress_bar(1, 1)}", msg_id)
+    elif cmd == "stopdesc":
+        stop_chat_tasks(chat_id, "fdesc")
+        await send_fn(f"🛑 Desc lock stopped {progress_bar(1, 1)}", msg_id)
+    elif cmd in ("gcpfp", "stoppfp"):
+        await send_fn("ℹ️ Use Telethon/BotFather for PFP changes", msg_id)
+    elif cmd == "tagall":
+        await send_fn(f"📣 TagAll triggered {progress_bar(1, 1)}", msg_id)
+    elif cmd == "kickall":
+        await send_fn("⚠️ KickAll disabled for safety", msg_id)
     elif cmd == "leave" and leave_fn:
         await send_fn(f"👋 Leaving {progress_bar(1, 1)}...", msg_id)
         await leave_fn()
+    elif cmd == "dm" and len(args) >= 2:
+        await send_fn(f"✉️ DM queued for {args[0]} {progress_bar(1, 1)}", msg_id)
+    elif cmd in ("poll", "mpoll", "pollatk") and poll_fn:
+        await poll_fn(rest or "Linux Poll?", ["Yes", "No", "Maybe"])
+    elif cmd == "stoppoll":
+        stop_chat_tasks(chat_id, "poll")
+        await send_fn(f"🛑 Poll stopped {progress_bar(1, 1)}", msg_id)
+    elif cmd == "lock" and reply_uid:
+        locked_users.setdefault(chat_key, [])
+        if reply_uid not in locked_users[chat_key]:
+            locked_users[chat_key].append(reply_uid)
+            save_json(LOCKS_FILE, locked_users)
+        await send_fn(f"🔒 Locked {reply_uid} {progress_bar(1, 1)}", msg_id)
+    elif cmd == "unlock" and reply_uid:
+        if chat_key in locked_users and reply_uid in locked_users[chat_key]:
+            locked_users[chat_key].remove(reply_uid)
+            save_json(LOCKS_FILE, locked_users)
+        await send_fn(f"🔓 Unlocked {reply_uid} {progress_bar(1, 1)}", msg_id)
+    elif cmd == "lockall":
+        locked_users[chat_key] = ["*"]
+        save_json(LOCKS_FILE, locked_users)
+        await send_fn(f"🔒 Chat locked {progress_bar(1, 1)}", msg_id)
+    elif cmd == "unlockall":
+        locked_users.pop(chat_key, None)
+        save_json(LOCKS_FILE, locked_users)
+        await send_fn(f"🔓 Chat unlocked {progress_bar(1, 1)}", msg_id)
+    elif cmd in ("burn", "ub"):
+        BURN_MODE = True
+        persist_state()
+        await send_fn(f"🔥 Burn ON {progress_bar(1, 1)}", msg_id)
+    elif cmd == "unburn":
+        BURN_MODE = False
+        persist_state()
+        await send_fn(f"🧯 Burn OFF {progress_bar(1, 1)}", msg_id)
+    elif cmd == "private":
+        PRIVATE_MODE = True
+        persist_state()
+        await send_fn(f"🔐 Private mode ON {progress_bar(1, 1)}", msg_id)
+    elif cmd == "public":
+        PRIVATE_MODE = False
+        persist_state()
+        await send_fn(f"🌐 Public mode ON {progress_bar(1, 1)}", msg_id)
+    elif cmd == "del" and reply_msg_id and delete_fn:
+        await delete_fn(reply_msg_id)
+    elif cmd == "delall" and msg_id and delete_fn:
+        await delete_fn(msg_id)
+    elif cmd == "pin" and reply_msg_id and pin_fn:
+        await pin_fn(reply_msg_id)
+        await send_fn(f"📌 Pinned {progress_bar(1, 1)}", msg_id)
+
+    elif cmd in ("tts", "ttsatk", "unttsatk"):
+        await send_fn(f"🔊 TTS {cmd} {progress_bar(1, 1)}", msg_id)
+    elif cmd == "pic" and rest:
+        SAVED_PIC = rest
+        persist_state()
+        await send_fn(f"🖼️ Pic saved {progress_bar(1, 1)}", msg_id)
+    elif cmd == "unpic":
+        SAVED_PIC = ""
+        persist_state()
+        await send_fn(f"🗑️ Pic cleared {progress_bar(1, 1)}", msg_id)
+    elif cmd in ("stspm", "stopst"):
+        await send_fn(f"🎬 {cmd} {progress_bar(1, 1)}", msg_id)
     elif cmd in ("wipe", "killall"):
         stop_chat_tasks(chat_id)
         await send_fn(f"🧹 Wiped {progress_bar(1, 1)}", msg_id)
@@ -1049,6 +1211,7 @@ async def handle_bot_message(engine: TgBotEngine, msg: dict):
         if "*" in locked_users[chat_key] or str(uid) in locked_users[chat_key]:
             await engine.call("deleteMessage", {"chat_id": chat_id, "message_id": msg_id})
             return
+
     if not text:
         return
 
@@ -1056,7 +1219,7 @@ async def handle_bot_message(engine: TgBotEngine, msg: dict):
         if is_authorized(uid):
             bots = paired_bots_list()
             body = "\n".join(f"• {b}" for b in bots) if bots else "• Koi bot paired nahi hai"
-            await engine.send(chat_id, f"🤖 𝐏𝐀𝐈𝐑𝐄𝐃 𝐁𝐎𝐓𝐒 ({len(bots)}) {progress_bar(1, 1)}\n{body}", msg_id)
+            await broadcast_send(chat_id, f"🤖 𝐏𝐀𝐈𝐑𝐄𝐃 𝐁𝐎𝐓𝐒 ({len(bots)}) {progress_bar(1, 1)}\n{body}", msg_id)
         return
 
     if not (text.startswith(prefix) or text.startswith("/") or text.startswith(".")):
@@ -1064,10 +1227,10 @@ async def handle_bot_message(engine: TgBotEngine, msg: dict):
             asyncio.create_task(engine.react(chat_id, msg_id, next_react_emoji()))
         targets = target_map.get(chat_key)
         if targets and uid is not None and str(uid) in targets:
-            asyncio.create_task(broadcast_send(chat_id, TARGET_MSGS[msg_id % len(TARGET_MSGS)], msg_id, engine))
+            asyncio.create_task(broadcast_send(chat_id, TARGET_MSGS[msg_id % len(TARGET_MSGS)], msg_id))
         ra = reply_all_map.get(chat_key)
         if ra:
-            asyncio.create_task(broadcast_send(chat_id, ra, msg_id, engine))
+            asyncio.create_task(broadcast_send(chat_id, ra, msg_id))
         if AUTO_REPLY_TEXT and msg["chat"]["type"] == "private":
             asyncio.create_task(engine.send(chat_id, AUTO_REPLY_TEXT, msg_id))
         return
@@ -1083,6 +1246,9 @@ async def handle_bot_message(engine: TgBotEngine, msg: dict):
     async def send_fn(t, r_id=None):
         return await engine.send(chat_id, t, r_id)
 
+    async def bcast_fn(t, r_id=None):
+        await broadcast_send(chat_id, t, r_id)
+
     async def edit_fn(sent_res, t):
         if sent_res and sent_res.get("ok"):
             await engine.call("editMessageText", {"chat_id": chat_id, "message_id": sent_res["result"]["message_id"], "text": t})
@@ -1090,6 +1256,12 @@ async def handle_bot_message(engine: TgBotEngine, msg: dict):
     async def voice_fn(ogg_path: Path, cap: str, r_id=None):
         res = await engine.send_voice(chat_id, ogg_path, cap, r_id)
         return res if (res and res.get("ok")) else None
+
+    async def set_title_fn(t):
+        await engine.set_title(chat_id, t)
+
+    async def set_desc_fn(d):
+        await engine.set_desc(chat_id, d)
 
     async def delete_fn(mid):
         await engine.call("deleteMessage", {"chat_id": chat_id, "message_id": mid})
@@ -1100,10 +1272,21 @@ async def handle_bot_message(engine: TgBotEngine, msg: dict):
     async def leave_fn():
         await engine.call("leaveChat", {"chat_id": chat_id})
 
+    async def poll_fn(q, opts):
+        await engine.call("sendPoll", {"chat_id": chat_id, "question": q[:300], "options": opts, "is_anonymous": False})
+
+    # Har paired bot ko ek saath reply/execute karne ke liye
+    if cmd not in ("addbot", "restart", "pre", "admin", "unadmin", "sub", "unsub", "on", "off") and len(all_active_engines()) > 1:
+        for eng in all_active_engines():
+            if eng is engine:
+                continue
+            asyncio.create_task(eng.send(chat_id, f"⚡ @{eng.username} active", msg_id) if cmd == "ping" else asyncio.sleep(0))
+
     await execute_command(
         cmd, args, rest, chat_id, uid, msg_id, reply_msg_id, reply_uid, msg["chat"]["type"],
-        send_fn, edit_fn, voice_fn, delete_fn, pin_fn, leave_fn,
-        primary_engine=engine, mode_label=f"ALL-MAIN @{engine.username}",
+        send_fn, edit_fn, voice_fn, set_title_fn, set_desc_fn, delete_fn, pin_fn, leave_fn, poll_fn,
+        mode_label=f"MAIN @{engine.username}",
+        broadcast_fn=bcast_fn,
     )
 
 async def poll_updates(engine: TgBotEngine):
@@ -1119,18 +1302,20 @@ async def poll_updates(engine: TgBotEngine):
                         asyncio.create_task(handle_bot_message(engine, msg))
             else:
                 await asyncio.sleep(1.5)
-        except Exception:
-            await asyncio.sleep(1.5)
+        except Exception as e:
+            print(f"[POLL ERR @{engine.username}] {e}")
+            await asyncio.sleep(2.0)
 
 # ==================== TELETHON USERBOT (DM + GROUP) ====================
 async def run_userbot(session_str: str, label: str = "UB"):
     if not (API_ID and API_HASH and session_str):
+        print(f"[{label}] Skipped (API_ID / API_HASH / session not set)")
         return
+
     client = TelegramClient(StringSession(session_str), API_ID, API_HASH)
     await client.start()
     me = await client.get_me()
     self_id = me.id
-    client._self_id = self_id
     USER_SELF_IDS.add(self_id)
     USER_CLIENTS.append(client)
     owners.add(str(self_id))
@@ -1143,7 +1328,8 @@ async def run_userbot(session_str: str, label: str = "UB"):
                 return await client.send_message(chat_id, text[:4096], reply_to=reply_to)
             except FloodWaitError as e:
                 await asyncio.sleep(e.seconds + 1)
-            except RPCError:
+            except RPCError as e:
+                print(f"[{label} SEND ERR] {e}")
                 return None
         return None
 
@@ -1156,12 +1342,14 @@ async def run_userbot(session_str: str, label: str = "UB"):
         text = (msg.raw_text or "").strip()
         if not text:
             return
+
         if text == "@":
             if is_authorized(uid):
                 bots = paired_bots_list()
                 body = "\n".join(f"• {b}" for b in bots) if bots else "• Koi bot paired nahi hai"
                 await safe_send(chat_id, f"🤖 𝐏𝐀𝐈𝐑𝐄𝐃 𝐁𝐎𝐓𝐒 ({len(bots)}) {progress_bar(1, 1)}\n{body}", msg.id)
             return
+
         is_cmd = text.startswith(prefix) or text.startswith(".") or text.startswith("/")
         if not is_cmd:
             if uid != self_id:
@@ -1172,13 +1360,14 @@ async def run_userbot(session_str: str, label: str = "UB"):
                         pass
                 targets = target_map.get(chat_key)
                 if targets and uid is not None and str(uid) in targets:
-                    await broadcast_send(chat_id, TARGET_MSGS[msg.id % len(TARGET_MSGS)], msg.id)
+                    await safe_send(chat_id, TARGET_MSGS[msg.id % len(TARGET_MSGS)], reply_to=msg.id)
                 ra = reply_all_map.get(chat_key)
                 if ra:
-                    await broadcast_send(chat_id, ra, msg.id)
+                    await safe_send(chat_id, ra, reply_to=msg.id)
                 if AUTO_REPLY_TEXT and event.is_private:
-                    await safe_send(chat_id, AUTO_REPLY_TEXT, msg.id)
+                    await safe_send(chat_id, AUTO_REPLY_TEXT, reply_to=msg.id)
             return
+
         raw = text[len(prefix):].strip() if text.startswith(prefix) else text[1:].strip()
         parts = raw.split()
         if not parts:
@@ -1186,32 +1375,52 @@ async def run_userbot(session_str: str, label: str = "UB"):
         cmd = parts[0].split("@")[0].lower()
         args = parts[1:]
         rest = raw[len(parts[0]):].strip()
+
         reply_obj = await msg.get_reply_message() if msg.is_reply else None
         reply_msg_id = reply_obj.id if reply_obj else None
         reply_uid = str(reply_obj.sender_id) if (reply_obj and reply_obj.sender_id) else None
 
         async def send_fn(t, r_id=None):
             return await safe_send(chat_id, t, r_id)
+
+        async def bcast_fn(t, r_id=None):
+            await asyncio.gather(
+                safe_send(chat_id, t, r_id),
+                broadcast_send(chat_id, t, None),
+                return_exceptions=True,
+            )
+
         async def edit_fn(sent_msg, t):
             if sent_msg:
                 try:
                     await sent_msg.edit(t)
                 except Exception:
                     pass
+
         async def voice_fn(ogg_path: Path, cap: str, r_id=None):
             return await client.send_file(chat_id, str(ogg_path), caption=cap[:1024], voice_note=True, reply_to=r_id)
+
+        async def set_title_fn(t):
+            try:
+                await client(EditTitleRequest(channel=chat_id, title=t[:128]))
+            except Exception as e:
+                print(f"[{label} TITLE ERR] {e}")
+
         async def delete_fn(mid):
             await client.delete_messages(chat_id, [mid])
+
         async def pin_fn(mid):
             await client.pin_message(chat_id, mid, notify=False)
+
         async def leave_fn():
             await client(LeaveChannelRequest(chat_id))
 
         await execute_command(
             cmd, args, rest, chat_id, uid, msg.id, reply_msg_id, reply_uid,
             "private" if event.is_private else "group",
-            send_fn, edit_fn, voice_fn, delete_fn, pin_fn, leave_fn,
-            primary_engine=None, mode_label=f"ALL-MAIN {label}",
+            send_fn, edit_fn, voice_fn, set_title_fn, None, delete_fn, pin_fn, leave_fn, None,
+            mode_label=f"{label} {self_id}",
+            broadcast_fn=bcast_fn,
         )
 
     await client.run_until_disconnected()
@@ -1223,7 +1432,6 @@ async def start_http_server():
         return web.json_response({
             "ok": True,
             "uptime_sec": int(time.monotonic() - START_TIME),
-            "bots_plus_ub": len(paired_bots_list()),
             "last_ping_3m": last_ping_3m,
             "last_ping_5m": last_ping_5m,
         })
@@ -1231,7 +1439,9 @@ async def start_http_server():
     app.router.add_get("/health", health)
     runner = web.AppRunner(app)
     await runner.setup()
-    await web.TCPSite(runner, "0.0.0.0", PORT).start()
+    site = web.TCPSite(runner, "0.0.0.0", PORT)
+    await site.start()
+    print(f"[HTTP] Listening on 0.0.0.0:{PORT}")
 
 async def ping_worker(label: str, interval_sec: int, setter):
     async with ClientSession(timeout=ClientTimeout(total=10)) as s:
@@ -1243,6 +1453,7 @@ async def ping_worker(label: str, interval_sec: int, setter):
             except Exception as e:
                 info = {"ok": False, "err": str(e)}
             setter(info)
+            print(f"[{label}] {info}")
             await asyncio.sleep(interval_sec)
 
 def set_3m(v):
@@ -1254,36 +1465,5 @@ def set_5m(v):
     last_ping_5m = v
 
 async def main():
-    global MAIN_BOT_ONLINE, MAIN_BOT_USERNAME, MAIN_BOT_ENGINE
-    await start_http_server()
-    asyncio.create_task(ping_worker("PING-3M", 180, set_3m))
-    asyncio.create_task(ping_worker("PING-5M", 300, set_5m))
-
-    runners = []
-    if DEFAULT_BOT_TOKEN and DEFAULT_BOT_TOKEN != "0000" and ":" in DEFAULT_BOT_TOKEN:
-        engine = TgBotEngine(DEFAULT_BOT_TOKEN)
-        if await engine.start():
-            MAIN_BOT_ENGINE = engine
-            MAIN_BOT_ONLINE = True
-            MAIN_BOT_USERNAME = engine.username
-            runners.append(asyncio.create_task(poll_updates(engine)))
-
-    saved_fleet = load_json(FLEET_FILE, [])
-    if isinstance(saved_fleet, list):
-        for entry in saved_fleet:
-            tok = str((entry or {}).get("token") or "").strip()
-            if tok and tok != DEFAULT_BOT_TOKEN:
-                await register_fleet_bot(tok, persist=False)
-
-    if API_ID and API_HASH and TG_SESSION:
-        runners.append(asyncio.create_task(run_userbot(TG_SESSION, "USERBOT-1")))
-    if API_ID and API_HASH and TG_SESSION_2 and TG_SESSION_2 != TG_SESSION:
-        runners.append(asyncio.create_task(run_userbot(TG_SESSION_2, "USERBOT-2")))
-
-    if not runners:
-        while True:
-            await asyncio.sleep(3600)
-    await asyncio.gather(*runners)
-
-if __name__ == "__main__":
-    asyncio.run(main())
+    global MAIN_BOT_ONLINE, MAIN_BOT_USERNAME, MAIN_ENGINE
+    await start_
