@@ -9,21 +9,21 @@ from pathlib import Path
 from aiohttp import web, ClientSession, ClientTimeout, FormData
 
 from telethon import TelegramClient, events
-from telethon.errors import FloodWaitError, RPCError
+from telethon.errors import AuthKeyDuplicatedError, FloodWaitError, RPCError
 from telethon.sessions import StringSession
 from telethon.tl.functions.channels import EditTitleRequest, InviteToChannelRequest, LeaveChannelRequest
 from telethon.tl.functions.messages import AddChatUserRequest, ImportChatInviteRequest, SendReactionRequest
 from telethon.tl.types import ReactionEmoji
 
 # ==================== CONFIG ====================
-DEFAULT_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "8945057428:AAHVY-U2HaDLjGf3Cj07QHq4g2N46YUV4_E").strip()
+DEFAULT_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
 DEFAULT_OWNER_ID = os.getenv("OWNER_ID", "8926915578").strip()
 DEFAULT_OWNER_ID_2 = os.getenv("OWNER_ID_2", "6746030040").strip()
 
 API_ID = int(os.getenv("API_ID", "34640941").strip() or "0")
 API_HASH = os.getenv("API_HASH", "8271ede093e2d7ec0d021872448da126").strip()
-TG_SESSION = os.getenv("TG_SESSION", "1BVtsOIwBu1sn0tOlz5HJq2OB7AaleaI4SJxK4BznGe5bcb3rhk-cz32dcZ8I61O4CDvkbdVaPJMbYx3acfVjf3OBiVjwVk8MyLzvx44opN5z1B1h32RNO7dn2v9ooib_ZFboPJAF-z5WhlVdlc3MduojJvdRaUSB1pjlG04K5VMI21YX-69ASS7fuhj2Fa9jqO_FKJoRcDgJPdM4PZQeNvE_SW8KNGM_WwDQw94aK1tbUt3yqOmlKX7A_Az1s08Op_UpucbE-iMS0En5TpfLLQDSnyBHO-kPqQq5kkUFWsNJM5iRSPQpcQiG5qBAGw_2h8nhpKrVXBoW2nXgXAfxr6aw7HNkcAA=").strip()
-TG_SESSION_2 = os.getenv("TG_SESSION_2", "1BVtsOMIBu32cnshUEDm2X8fvYc--6MnXpMJd0ZyO1cV5ch1ivoKKyMZbgTxB6B9msUSkoDvy_G3drpIc4Zg6TYor92qI-LI834WkEcgu9ZhKYbQ2e3vNcp3H37wN5BgI15_qXmefzse9qwY2VXyvIBMclxHq7GsYcfTe7unpX5UXPHmGT7nmM4ebn095nJ-R4W8yeZHqjqv1HdnrGFQ6Gj_eirP0fiMIYKDkJnWDCuL-bRD9FNFmTSOhTI7naH7xCUOEGM2sEjardxVoiLq1HkJiuU25E6jZ_SToEfWOSX2Wgy3f-b8r0D5b00CyvSQ9Nfllcp4KRVZPpXtVSDdXN9pyhu44NW8=").strip()
+TG_SESSION = os.getenv("TG_SESSION", "").strip()
+TG_SESSION_2 = os.getenv("TG_SESSION_2", "").strip()
 
 PORT = int(os.getenv("PORT", "3000"))
 SELF_URL = (
@@ -62,7 +62,7 @@ SETS = {
     "n7": ["💟", "⚛️", "🛐", "🕉️", "☸️", "☮️", "☯️", "☪️", "🪯", "✝️", "☦️", "✡️", "🔯", "🕎", "🆔", "♈", "♉", "♊", "♋", "♌", "♍", "♎", "♏", "♐", "♑", "♒", "♓", "⛎"],
     "n8": ["💐", "🌹", "🥀", "🌺", "🌷", "🪷", "🌸", "💮", "🏵️", "🪻", "🌻", "🌼", "🍂", "🍁", "🍄", "🌾", "🌿", "🌱", "🍃", "☘️", "🍀", "🌵", "🌴", "🾾", "🌳", "🌲"],
     "n9": ["🦅", "🕊️", "🦢", "🪿", "🦆", "🐦‍🔥", "🦃", "⚽", "⚾", "🥎", "🏀", "🏐", "🏈", "🏉"],
-    "n10": ["🦈", "🐬", "🐋", "🐳", "🐟", "🐠", "🐡", "🦐", "🦞", "🦀", "🦑", "🐙", "🪼", "🦪", "🪸", "🫧"],
+    "n10": ["🦈", "🐬", "🐋", "🐳", "🐟", "🐠", "🐡", "🦐", "🦞", "🦀", "🦑", "🐙", "🼼", "🦪", "🪸", "🫧"],
     "n11": ["🚀", "✈️", "🛫", "🛬", "🛩️", "🕋", "🏙️", "🌆", "🌇", "🌃", "🌉", "🌁", "🗾", "🗺️"],
     "n12": ["🔮", "🧿", "🪬", "📿", "🏺", "⚱️", "⚰️", "🪦", "🚬", "💣", "🪤", "📜", "⚔️", "🗡️", "🛡️", "🗝️", "🔑", "🔐", "🔏", "🔒", "🔓"],
     "n13": ["🪓", "🪝", "🧲", "🗜️", "🔩", "🪛", "🪚", "🔧", "🔨", "🛠️", "⚒️", "⛏️", "🪏", "⚙️", "⛓️‍💥", "🔗", "⛓️", "📎", "🖇️", "✂️", "📏", "📐"],
@@ -579,6 +579,9 @@ class TgBotEngine:
             try:
                 async with self.session.post(f"{self.api}/{method}", json=payload or {}) as resp:
                     data = await resp.json(content_type=None)
+                    if resp.status == 401:
+                        print(f"[BOT AUTH 401] Unauthorized token for {method}")
+                        return data
                     if resp.status == 429:
                         retry = int(data.get("parameters", {}).get("retry_after", 2))
                         await asyncio.sleep(max(retry, 1))
@@ -1286,8 +1289,18 @@ async def run_userbot(session_str: str, label: str = "UB"):
         return
 
     client = TelegramClient(StringSession(session_str), API_ID, API_HASH)
-    await client.start()
-    me = await client.get_me()
+    try:
+        await client.start()
+        me = await client.get_me()
+    except AuthKeyDuplicatedError:
+        print(f"[{label} DEAD SESSION] AuthKeyDuplicatedError — generate a new StringSession and update env.")
+        await client.disconnect()
+        return
+    except Exception as e:
+        print(f"[{label} START ERR] {e}")
+        await client.disconnect()
+        return
+
     self_id = me.id
     USER_SELF_IDS.add(self_id)
     USER_CLIENTS.append(client)
@@ -1446,7 +1459,7 @@ async def main():
             MAIN_BOT_USERNAME = engine.username
             runners.append(asyncio.create_task(poll_updates(engine)))
     else:
-        print("[BOT] Skipped (set TELEGRAM_BOT_TOKEN instead of 0000)")
+        print("[BOT] Skipped (set TELEGRAM_BOT_TOKEN)")
 
     saved_fleet = load_json(FLEET_FILE, [])
     if isinstance(saved_fleet, list):
