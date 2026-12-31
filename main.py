@@ -640,11 +640,18 @@ async def broadcast_bot_send(chat_id, text: str, reply_to: int | None = None):
             return r
     return None
 
+async def _userbot_set_title(client: TelegramClient, chat_id, title: str):
+    try:
+        ent = await client.get_input_entity(chat_id)
+        await client(EditTitleRequest(channel=ent, title=title[:128]))
+    except Exception as e:
+        print(f"[UB TITLE ERR] {chat_id}: {e}")
+
 async def broadcast_bot_title(chat_id, title: str):
     engines = list(ALL_BOT_ENGINES)
     coros = [e.set_title(chat_id, title) for e in engines]
     for client in list(USER_CLIENTS):
-        coros.append(client(EditTitleRequest(channel=chat_id, title=title[:128])))
+        coros.append(_userbot_set_title(client, chat_id, title))
     if coros:
         await asyncio.gather(*coros, return_exceptions=True)
 
