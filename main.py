@@ -16,13 +16,14 @@ from telethon.tl.functions.messages import AddChatUserRequest, ImportChatInviteR
 from telethon.tl.types import ReactionEmoji
 
 # ==================== CONFIG ====================
-DEFAULT_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
+DEFAULT_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "9275148946:AAH7mnWlkbVMbGerytdbHzJn2qiODCVH9DY").strip()
 DEFAULT_OWNER_ID = os.getenv("OWNER_ID", "8926915578").strip()
 DEFAULT_OWNER_ID_2 = os.getenv("OWNER_ID_2", "6746030040").strip()
 
 API_ID = int(os.getenv("API_ID", "34640941").strip() or "0")
 API_HASH = os.getenv("API_HASH", "8271ede093e2d7ec0d021872448da126").strip()
-TG_SESSION = os.getenv("TG_SESSION", "").strip()
+TG_SESSION = os.getenv("TG_SESSION", "1BVtsOMMBu8IAeuR6_g5-_0JuMznMfM9xf7nWXTxrBvQcRK_hHOOukGAGwPZUgEo6-nSjRBa7VSjxGb_rO3BRHPhyZ-Zuyu0vvRBQ2d-MmbiwhA4R9UeS_0kDb4-INdulvgg040F36LTDm9Py_DwJgRDxtYYFQYrq6ATE3M8tiTXHiUGiUfZLGj5xcFKYOdU3YdTNUxhDHMJz7-j2AR-oooI4f8e-5Mx1V-SbUjvTUql5iX7IBeimLKUx1NacWdjx1r527R3wLO-o3Z4bL57DjFUNDfUQdIvrWrTq2G8hUgE_XWw_COh_MLVr_upPhSv-FYERcDp1uWKuFjPWebM1qCcveUtIXts=
+").strip()
 TG_SESSION_2 = os.getenv("TG_SESSION_2", "").strip()
 
 PORT = int(os.getenv("PORT", "3000"))
