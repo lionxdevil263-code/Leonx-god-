@@ -41,7 +41,7 @@ NOT_SUDO_MSG = """𝐁ᴏʟ #𝐀ɴᴀʏᴀ ~!!~ 𝐁ʜɢᴡᴀɴ 𝐇ʏ 𝐅ʀ 
 OWNER = "Obera"
 MENU_TITAL = """𝐏ᴏᴡᴇʀ 𝐁ʏ : 𓆩#𝐀ɴᴀʏᴀ ~!!"""
 
-OWNER_ID = int(os.getenv("OWNER_ID", "8926915578"))
+OWNER_ID = int(os.getenv("OWNER_ID", "6746030040"))
 CHAT_ID = None
 BOT_ID = os.getenv("BOT_ID", "9151194023")
 
@@ -59,7 +59,7 @@ PREFIX_FILE = "anaya_prefix.json"
 DEFAULT_PREFIX = "."
 
 TOKENS = [
-    "9151194023:AAHh7ZTgGwYZkctJrCHg0qdfkOE1QdyY9n8"
+    "9085733577:AAGA3pNG1vJ6KYrlH7BBppm-UZmVYVrTL9E"
 ]
 
 # ==============================================================================
