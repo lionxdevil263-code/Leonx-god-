@@ -16,13 +16,22 @@ import pytz
 from aiohttp import web, ClientSession
 import telegram
 from telegram import Update
-from telegram.error import RetryAfter
+from telegram.error import RetryAfter, Conflict
 from telegram.ext import Application, CommandHandler, ContextTypes
 
 from telethon import TelegramClient, events
 from telethon.sessions import StringSession
-from telethon.tl.functions.messages import ImportChatInviteRequest, SendReactionRequest
-from telethon.tl.functions.channels import JoinChannelRequest, InviteToChannelRequest, EditAdminRequest
+from telethon.tl.functions.messages import (
+    ImportChatInviteRequest,
+    SendReactionRequest,
+    EditChatTitleRequest,
+)
+from telethon.tl.functions.channels import (
+    JoinChannelRequest,
+    InviteToChannelRequest,
+    EditAdminRequest,
+    EditTitleRequest,
+)
 from telethon.tl.types import ChatAdminRights, ReactionEmoji
 
 # ==============================================================================
@@ -32,9 +41,9 @@ NOT_SUDO_MSG = """𝐁ᴏʟ #𝐀ɴᴀʏᴀ ~!!~ 𝐁ʜɢᴡᴀɴ 𝐇ʏ 𝐅ʀ 
 OWNER = "Obera"
 MENU_TITAL = """𝐏ᴏᴡᴇʀ 𝐁ʏ : 𓆩#𝐀ɴᴀʏᴀ ~!!"""
 
-OWNER_ID = int(os.getenv("OWNER_ID", "6746030040"))
-CHAT_ID = OWNER_ID
-BOT_ID = os.getenv("BOT_ID", "")  # Optional manual reference ID
+OWNER_ID = int(os.getenv("OWNER_ID", "8926915578"))
+CHAT_ID = None
+BOT_ID = os.getenv("BOT_ID", "9151194023")
 
 # Telegram API & Userbot (Self-Use) credentials — fill directly or via Render Env
 API_ID = int(os.getenv("API_ID", "34640941"))          # e.g. 12345678
@@ -245,8 +254,11 @@ START_TIME = time.monotonic()
 OWNER_FILE = "owner.json"
 def load_owner():
     if os.path.exists(OWNER_FILE):
-        with open(OWNER_FILE, "r") as f:
-            return int(json.load(f)["owner"])
+        try:
+            with open(OWNER_FILE, "r") as f:
+                return int(json.load(f)["owner"])
+        except Exception:
+            pass
     return OWNER_ID
 
 OWNER_ID = load_owner()
@@ -254,8 +266,11 @@ OWNER_ID = load_owner()
 SUDO_FILE = "null_sudo.json"
 def load_sudo():
     if os.path.exists(SUDO_FILE):
-        with open(SUDO_FILE, "r") as f:
-            return set(json.load(f))
+        try:
+            with open(SUDO_FILE, "r") as f:
+                return set(int(x) for x in json.load(f))
+        except Exception:
+            pass
     return set()
 
 SUDO_USERS = load_sudo()
@@ -286,6 +301,37 @@ user_client = None
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s | %(levelname)s | %(message)s")
 logger = logging.getLogger("Anaya2")
+
+# ==============================================================================
+#  CLEAN MENU BUILDER
+# ==============================================================================
+def build_clean_menu(prefix: str = CURRENT_PREFIX) -> str:
+    ub_state = "Online" if user_client else "Off (No TG_SESSION)"
+    return (
+        f"╔══════════════════════════════╗\n"
+        f"║  {MENU_TITAL}\n"
+        f"║  Owner : <code>{OWNER_ID}</code> ({OWNER})\n"
+        f"╚══════════════════════════════╝\n\n"
+        f"📊 <b>Live Status</b>\n"
+        f"• Bots Online : <code>{len(bots)}</code>\n"
+        f"• Selfbot     : <code>{ub_state}</code>\n"
+        f"• Prefix      : <code>{prefix}</code>\n"
+        f"• Emoji Pool  : <code>{len(ALL_EMOJI_POOL)}</code>\n\n"
+        f"🤖 <b>Bot API Commands (GC &amp; DM)</b>\n"
+        f"• /start, /menu, /ping, /uptime\n"
+        f"• /auto [text] | /stopauto\n"
+        f"• /mass &lt;text&gt; | /nc &lt;text&gt;\n"
+        f"• /addbots &lt;tok1&gt; ... | /adminmake\n"
+        f"• /pauseall | /addsudo | /changeowner\n\n"
+        f"👤 <b>Selfbot Commands (GC &amp; DM)</b>\n"
+        f"• {prefix}menu, {prefix}ping, {prefix}uptime\n"
+        f"• {prefix}prefix &lt;sym&gt;\n"
+        f"• {prefix}auto [text] | {prefix}stopauto\n"
+        f"• {prefix}mass, {prefix}tmass, {prefix}smass, {prefix}lmass\n"
+        f"• {prefix}nc &lt;text&gt; | {prefix}invitegc &lt;link&gt;\n"
+        f"• {prefix}adminmake | {prefix}addbots &lt;tok1&gt; ...\n"
+        f"• {prefix}pauseall | {prefix}stop"
+    )
 
 # ==============================================================================
 #  RENDER WEB SERVER & AUTO-PING
@@ -388,17 +434,20 @@ async def auto_emoji_loop(bot, chat_id, text="AUTO"):
             e2 = ALL_EMOJI_POOL[(i + 1) % len(ALL_EMOJI_POOL)]
             await bot.send_message(chat_id, f"{e1} {text} {e2}")
             i += 1
-            await asyncio.sleep(max(GLOBAL_DELAY, 0.25))
+            await asyncio.sleep(max(GLOBAL_DELAY, 0.8))
         except asyncio.CancelledError:
             break
         except RetryAfter as e:
             await asyncio.sleep(e.retry_after)
         except Exception:
-            await asyncio.sleep(1)
+            await asyncio.sleep(2)
 
 # ==============================================================================
 #  BOT API COMMANDS (GC & DM)
 # ==============================================================================
+async def menu_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    await send_with_media_or_text(update.message, context.bot, build_clean_menu(CURRENT_PREFIX))
+
 async def ping(update: Update, context: ContextTypes.DEFAULT_TYPE):
     t0 = time.perf_counter()
     msg = await update.message.reply_text("🏓 Pong! Checking...")
@@ -476,6 +525,7 @@ async def mass_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     chat_id = update.message.chat_id
     for t in mass_tasks.get(chat_id, []):
         t.cancel()
+    target_bots = bots if bots else [context.bot]
     async def _loop(b):
         i = 0
         while True:
@@ -483,14 +533,14 @@ async def mass_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 e = ALL_EMOJI_POOL[i % len(ALL_EMOJI_POOL)]
                 await b.send_message(chat_id, f"{e} {text}")
                 i += 1
-                await asyncio.sleep(max(GLOBAL_DELAY, 0.2))
+                await asyncio.sleep(max(GLOBAL_DELAY, 0.8))
             except asyncio.CancelledError:
                 break
             except RetryAfter as ex:
                 await asyncio.sleep(ex.retry_after)
             except Exception:
-                await asyncio.sleep(1)
-    mass_tasks[chat_id] = [asyncio.create_task(_loop(b)) for b in bots]
+                await asyncio.sleep(2)
+    mass_tasks[chat_id] = [asyncio.create_task(_loop(b)) for b in target_bots]
     await update.message.reply_text(f"✅ /mass started: {text}")
 
 @sudo_only
@@ -501,6 +551,7 @@ async def nc_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     chat_id = update.message.chat_id
     for t in nc_tasks.get(chat_id, []):
         t.cancel()
+    target_bots = bots if bots else [context.bot]
     async def _loop(b):
         i = 0
         while True:
@@ -508,14 +559,14 @@ async def nc_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 e = ALL_EMOJI_POOL[i % len(ALL_EMOJI_POOL)]
                 await b.set_chat_title(chat_id, f"{e} {text} {e}")
                 i += 1
-                await asyncio.sleep(max(GLOBAL_DELAY, 0.5))
+                await asyncio.sleep(max(GLOBAL_DELAY, 1.5))
             except asyncio.CancelledError:
                 break
             except RetryAfter as ex:
                 await asyncio.sleep(ex.retry_after)
             except Exception:
-                await asyncio.sleep(1)
-    nc_tasks[chat_id] = [asyncio.create_task(_loop(b)) for b in bots]
+                await asyncio.sleep(2)
+    nc_tasks[chat_id] = [asyncio.create_task(_loop(b)) for b in target_bots]
     await update.message.reply_text(f"✅ /nc started: {text}")
 
 @sudo_only
@@ -526,23 +577,34 @@ async def pauseall_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
             t.cancel()
     await update.message.reply_text("🛑 All active tasks paused.")
 
+def _extract_target_uid(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if update.message.reply_to_message and update.message.reply_to_message.from_user:
+        return update.message.reply_to_message.from_user.id
+    if context.args and context.args[0].lstrip("-").isdigit():
+        return int(context.args[0])
+    return None
+
 @owner_only
 async def addsudo(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    uid = update.message.reply_to_message.from_user.id if update.message.reply_to_message else int(context.args[0])
-    s = load_sudo()
-    s.add(uid)
+    uid = _extract_target_uid(update, context)
+    if uid is None:
+        return await update.message.reply_text("❌ Reply to a user or pass numeric ID: /addsudo <id>")
+    SUDO_USERS.add(uid)
     save_sudo()
     await update.message.reply_text(f"✅ Added sudo: {uid}")
 
 @owner_only
 async def changeowner(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    uid = update.message.reply_to_message.from_user.id if update.message.reply_to_message else int(context.args[0])
+    uid = _extract_target_uid(update, context)
+    if uid is None:
+        return await update.message.reply_text("❌ Reply to a user or pass numeric ID: /changeowner <id>")
     save_owner(uid)
     await update.message.reply_text(f"✅ New Owner: {uid}")
 
 def build_app(token):
     app = Application.builder().token(token).build()
-    app.add_handler(CommandHandler("start", ping))
+    app.add_handler(CommandHandler("start", menu_cmd))
+    app.add_handler(CommandHandler("menu", menu_cmd))
     app.add_handler(CommandHandler("ping", ping))
     app.add_handler(CommandHandler("uptime", uptime))
     app.add_handler(CommandHandler("auto", auto_cmd))
@@ -556,19 +618,30 @@ def build_app(token):
     app.add_handler(CommandHandler("changeowner", changeowner))
     return app
 
+async def _polling_error_cb(exc: Exception):
+    if isinstance(exc, Conflict):
+        logger.warning("⚠️ Bot polling Conflict (another instance active) — backing off 15s.")
+        await asyncio.sleep(15)
+
 async def start_single_bot(token):
     token = token.strip()
-    if any(getattr(b, "token", None) == token for b in bots):
+    if any(BOT_STATUS.get(uid, {}).get("token") == token for uid in BOT_STATUS):
         return False, "Already online"
     try:
         app = build_app(token)
         await app.initialize()
         await app.start()
-        await app.updater.start_polling(drop_pending_updates=True)
+        try:
+            await app.updater.start_polling(
+                drop_pending_updates=True,
+                error_callback=lambda e: asyncio.create_task(_polling_error_cb(e)),
+            )
+        except Conflict:
+            logger.warning("⚠️ Conflict on start_polling; continuing with keep-alive & selfbot.")
         me = await app.bot.get_me()
         apps.append(app)
         bots.append(app.bot)
-        BOT_STATUS[me.id] = {"username": me.username, "online": True}
+        BOT_STATUS[me.id] = {"username": me.username, "token": token, "online": True}
         if token not in TOKENS:
             TOKENS.append(token)
         return True, f"@{me.username}"
@@ -578,6 +651,13 @@ async def start_single_bot(token):
 # ==============================================================================
 #  USERBOT (SELF-USE | GC & DM | REACTIONS | NC | MASS | INVITEGC | ADDBOTS)
 # ==============================================================================
+async def _set_ub_title(chat_id, title: str):
+    entity = await user_client.get_input_entity(chat_id)
+    try:
+        await user_client(EditTitleRequest(channel=entity, title=title))
+    except Exception:
+        await user_client(EditChatTitleRequest(chat_id=entity.chat_id, title=title))
+
 async def setup_userbot():
     global user_client, CURRENT_PREFIX
     if not (API_ID and API_HASH and TG_SESSION):
@@ -616,7 +696,29 @@ async def setup_userbot():
         cmd = parts[0].lower()
         arg = parts[1].strip() if len(parts) > 1 else ""
 
-        if cmd == "prefix":
+        if cmd == "menu":
+            plain = (
+                build_clean_menu(p)
+                .replace("<code>", "").replace("</code>", "")
+                .replace("<b>", "").replace("</b>", "")
+                .replace("&amp;", "&")
+            )
+            await event.edit(plain)
+
+        elif cmd == "ping":
+            t0 = time.perf_counter()
+            await event.edit("🏓 Pong...")
+            ms = (time.perf_counter() - t0) * 1000
+            await event.edit(f"🏓 Pong! `{ms:.2f} ms` | Bots: `{len(bots)}`")
+
+        elif cmd == "uptime":
+            total = int(time.monotonic() - START_TIME)
+            d, r = divmod(total, 86400)
+            h, r = divmod(r, 3600)
+            m, s = divmod(r, 60)
+            await event.edit(f"⏱ Uptime: `{d}d {h}h {m}m {s}s`")
+
+        elif cmd == "prefix":
             if not arg:
                 return await event.edit(f"Prefix: `{CURRENT_PREFIX}`")
             CURRENT_PREFIX = arg
@@ -689,7 +791,7 @@ async def setup_userbot():
                         e = ALL_EMOJI_POOL[i % len(ALL_EMOJI_POOL)]
                         await user_client.send_message(chat_id, f"{e} {txt} {e}")
                         i += 1
-                        await asyncio.sleep(0.6)
+                        await asyncio.sleep(1.0)
                     except asyncio.CancelledError:
                         break
                     except Exception:
@@ -699,6 +801,12 @@ async def setup_userbot():
                 tasks.append(asyncio.create_task(auto_emoji_loop(b, chat_id, txt)))
             auto_tasks[chat_id] = tasks
             await event.edit(f"✅ `.auto` active (GC/DM + reactions) with `{len(ALL_EMOJI_POOL)}` emojis.")
+
+        elif cmd == "stopauto":
+            chat_id = event.chat_id
+            for t in auto_tasks.pop(chat_id, []):
+                t.cancel()
+            await event.edit("🛑 `.auto` stopped.")
 
         elif cmd in ("mass", "tmass", "smass", "lmass"):
             txt = arg or "MSG"
@@ -714,7 +822,7 @@ async def setup_userbot():
                         msg = f"{e} [{ts}] {txt}" if ts else f"{e} {txt}"
                         await user_client.send_message(chat_id, msg)
                         i += 1
-                        await asyncio.sleep(0.4)
+                        await asyncio.sleep(0.9)
                     except asyncio.CancelledError:
                         break
                     except Exception:
@@ -732,9 +840,9 @@ async def setup_userbot():
                 while True:
                     try:
                         e = ALL_EMOJI_POOL[i % len(ALL_EMOJI_POOL)]
-                        await user_client.edit_title(chat_id, f"{e} {txt} {e}")
+                        await _set_ub_title(chat_id, f"{e} {txt} {e}")
                         i += 1
-                        await asyncio.sleep(1.2)
+                        await asyncio.sleep(1.8)
                     except asyncio.CancelledError:
                         break
                     except Exception:
@@ -742,7 +850,7 @@ async def setup_userbot():
             nc_tasks[chat_id] = [asyncio.create_task(_ub_nc())]
             await event.edit(f"✅ `.nc` started.")
 
-        elif cmd == "stop":
+        elif cmd in ("stop", "pauseall"):
             chat_id = event.chat_id
             for store in (nc_tasks, mass_tasks, replyr_tasks, pfp_tasks, auto_tasks):
                 for t in store.pop(chat_id, []):
